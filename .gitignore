@@ -1,0 +1,7 @@
+wa_session_profile/
+sent_log.json
+posters/
+__pycache__/
+*.pyc
+.DS_Store
+phone_1tap_whatsapp_launcher.html
