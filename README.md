@@ -1,23 +1,28 @@
-# Phone 1-Tap WhatsApp Outreach Launcher & PC Sender Kit
+# Phone 1-Tap WhatsApp Outreach Launcher & Laptop 1-Click Auto-Sender
 
-Live Phone App (HTTPS — unlocks native **Image + Message Together** sharing on Android Chrome & iPhone Safari):
-- **Live Launcher:** https://mrtee-xs.github.io/sprint-whatsapp-launcher/
-- **1-Tap 12 Brand Contacts (`.vcf`):** https://mrtee-xs.github.io/sprint-whatsapp-launcher/sprint_12_clean_contacts.vcf
+Send **Poster + Personalized Message TOGETHER with zero manual downloads**:
+- **Laptop 1-Click Auto-Sender (`--ui`):** Launches locally and automatically attaches each poster + types its personalized message + clicks Send in WhatsApp Web.
+- **Live Phone App (HTTPS — unlocks native Image + Message Together sharing on Android Chrome & iPhone Safari):**
+  - **Live Launcher:** https://mrtee-xs.github.io/sprint-whatsapp-launcher/
+  - **1-Tap 20 Brand Contacts (`.vcf`):** https://mrtee-xs.github.io/sprint-whatsapp-launcher/sprint_12_clean_contacts.vcf
 
 ## What's Inside
-- `index.html` — Self-contained **Phone 1-Tap WhatsApp Launcher** with all **13 visually verified clean HD posters (`#01–#12`, `#18`)** pre-embedded inside. The **5 flagged defective `.jpg` posters (`#13–#17`)** are excluded and quarantined in the red **Flagged** tab.
-- `sprint_12_clean_contacts.vcf` — 1-tap contact card importing all 12 clean direct-WhatsApp numbers (`01 Ubana Grill House` → `12 Grills by Kejii`).
-- `send_whatsapp_batch.py` + `leads_24.json` + `requirements.txt` — Automated PC Playwright WhatsApp Web sender with anti-ban randomized delays (`35–65s`), duplicate protection (`sent_log.json`), and automatic skip guard for flagged leads.
+- `index.html` — Self-contained **1-Tap WhatsApp Launcher** with all **26 visually verified clean HD posters (`#01–#12`, `#18–#31`)** baked inside. The **5 flagged defective `.jpg` posters (`#13–#17`)** are excluded and quarantined in the red **Flagged** tab.
+- `sprint_12_clean_contacts.vcf` — 1-tap contact card importing all **20 clean direct-WhatsApp numbers** (`01 Ubana Grill House` → `31 AG Chops & Grills`).
+- `send_whatsapp_batch.py` — Laptop **1-Click Auto-Sender (`--ui`)** & Playwright WhatsApp Web batch sender that **automatically extracts baked-in HD posters from `index.html`** if `./posters/` is empty (zero manual downloading), skips flagged leads `#13–#17`, and keeps safe randomized delays (`35–65s`) with duplicate protection (`sent_log.json`).
 
-## Fastest Phone Workflow (Image + Message Together)
-1. Tap **`📇 1-Tap Save 12 Contacts (.vcf)`** at the top of the live page once to save `01`–`12` into your phone contacts.
-2. On each brand card in **`✅ Ready Now (13)`**, tap **`📱 1-Tap Share Poster + Message Together`** → tap **WhatsApp** → type `01` (`02`, `03`...) → tap **Send**.
-3. Both the HD poster and personalized message send together in **one single WhatsApp bubble** — zero gallery hunting, zero copy-pasting.
-
-## PC Automated Sender (Optional)
+## Laptop Workflow — True 1-Click Auto-Send Together (Zero Manual Downloads)
 ```bash
+git pull
 pip install -r requirements.txt
 playwright install chromium
-python send_whatsapp_batch.py --dry-run
-python send_whatsapp_batch.py --batch 4 --review
+python send_whatsapp_batch.py --ui
 ```
+Open `http://127.0.0.1:8765/` (opens automatically), click **`🔗 Open WhatsApp Web`** once to scan the QR code, then click **`🚀 1-Click Send Poster + Message Together`** on any brand card or **`🚀 Auto-Send All Unsent`**!
+
+*(CLI mode also works without manual downloads: `python send_whatsapp_batch.py --dry-run`, `python send_whatsapp_batch.py --batch 5`, `python send_whatsapp_batch.py --all`)*
+
+## Phone Workflow — 1-Tap Image + Message Together (HTTPS Only)
+1. Open **https://mrtee-xs.github.io/sprint-whatsapp-launcher/** in **Android Chrome** or **iPhone Safari** (HTTPS is required — do not use a downloaded `file://` copy for mobile Share).
+2. Tap **`📇 1-Tap Save 20 Contacts (.vcf)`** at the top once to import `01`–`31` into your phone contacts.
+3. On each brand card in **`✅ Ready Now (26)`**, tap **`📱 1-Tap Send Poster + Message Together`** → tap **WhatsApp** → type `01` (`02`, `03`...) → tap **Send**. Both the poster and personalized message go together in **one bubble** — zero manual saving.

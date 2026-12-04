@@ -14,7 +14,22 @@ This guide turns your **Antigravity Desktop agent on your laptop** into a full c
    ```
 2. **Open the `sprint-whatsapp-launcher` folder in Antigravity Desktop** on your laptop.
    - Your custom **`food-ad-sprint-factory`** skill is ALREADY saved to your Antigravity account *and* mirrored inside `.gemini/skills/food-ad-sprint-factory/SKILL.md` in this repo — so your laptop agent automatically inherits our exact 1-to-1 prompt formula, Drive/Doc/CRM IDs, visual QC checklist, and GitHub Pages pipeline!
-3. **Sign in to Google Flow once manually** in your laptop's browser (`https://labs.google/fx/tools/flow`), and keep Google Drive/Docs/GitHub plugins connected in Antigravity. *(Always sign in yourself and handle any login/CAPTCHA yourself — never ask an agent to bypass logins or verification prompts.)*
+   - Sign in to Google Flow once manually in your laptop's browser (`https://labs.google/fx/tools/flow`), and keep Google Drive/Docs/GitHub plugins connected in Antigravity. *(Always sign in yourself and handle any login/CAPTCHA yourself — never ask an agent to bypass logins or verification prompts.)*
+
+---
+
+## 1B. True 1-Click Outreach on Laptop (Poster + Message Together, Zero Downloads!)
+
+Run this single command inside `sprint-whatsapp-launcher`:
+
+```bash
+playwright install chromium
+python send_whatsapp_batch.py --ui
+```
+
+1. Your browser opens **`http://127.0.0.1:8765/`** (using all **26 clean posters baked inside `index.html`** automatically — zero Drive downloads needed!).
+2. Click **`🔗 Open WhatsApp Web`** once and scan the QR code on your phone (saved in `./wa_session_profile`).
+3. Click **`🚀 1-Click Send Poster + Message Together`** on any brand card — or **`🚀 Auto-Send All Unsent`** to send the entire queue automatically with safe `35–65s` delays (each brand receives **1 unified WhatsApp image + personalized caption bubble**, while flagged leads `#13–#17` remain blocked).
 
 ---
 
@@ -63,10 +78,10 @@ Take the next 6 leads (#25–#30) from prompts/remaining_18_leads.json:
 ---
 
 ## 3. Repository Map
-- `index.html` — Live Phone 1-Tap WhatsApp Launcher (hosted at https://mrtee-xs.github.io/sprint-whatsapp-launcher/)
-- `sprint_12_clean_contacts.vcf` — 1-tap phone contacts import for all verified clean direct-WA brands
+- `index.html` — Live Phone & Local Bridge 1-Tap WhatsApp Launcher (hosted at https://mrtee-xs.github.io/sprint-whatsapp-launcher/)
+- `sprint_12_clean_contacts.vcf` — 1-tap phone contacts import for all 20 verified clean direct-WA brands
 - `rebuild_launcher.py` — 1-command script that bakes newly verified PNGs from `./posters/` into `index.html` & `.vcf`
-- `send_whatsapp_batch.py` — Optional Playwright PC auto-sender (auto-skips flagged leads)
-- `leads_24.json` — Master status, verified phones, messages, IG comments & QC flags for Leads `#01–#24`
-- `prompts/` — All Batch 1–4 prompt markdowns + `remaining_18_leads.json` (`#25–#42`)
+- `send_whatsapp_batch.py` — Laptop **1-Click Visual Auto-Sender (`--ui`)** & Playwright batch sender (auto-extracts posters from `index.html`, auto-skips flagged leads)
+- `leads_24.json` — Master status, verified phones, messages, IG comments & QC flags (`#01–#31`)
+- `prompts/` — All Batch 1–5 + IG Ads prompt markdowns & JSONs (`#32+` for next IG Ads renders)
 - `.gemini/skills/food-ad-sprint-factory/SKILL.md` — Local copy of the exact reusable Antigravity skill

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phone 1-Tap WhatsApp Launcher — 25 Clean Posters Pre-Loaded</title>
+  <title>Phone 1-Tap WhatsApp Launcher — 26 Clean Posters Pre-Loaded</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style id="standalone-fallback">
     :root {
@@ -38,7 +38,7 @@
             <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--error)] border border-[var(--border)]">🚩 5 Flagged Excluded</span>
           </div>
           <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
-            All <strong class="text-[var(--foreground)]">25 clean verified posters (#01–#12 &amp; #18–#30)</strong> are baked right inside this page (zero broken #13–#17 images). Tap <strong class="text-[var(--foreground)]">📱 1-Tap Share Poster + Message</strong> on your phone to send <em>both together</em> in one WhatsApp bubble — or import the contacts once so typing <code class="font-mono">01</code>–<code class="font-mono">30</code> in WhatsApp pulls each brand up instantly!
+            All <strong class="text-[var(--foreground)]"><span id="hdrReadyCount">26</span> clean verified posters (<span id="hdrRangeText">#01–#12 &amp; #18–#31</span>)</strong> are baked right inside this page (zero manual downloads, zero broken #13–#17 images). Run <code class="font-mono">python send_whatsapp_batch.py --ui</code> on your laptop for <strong class="text-[var(--foreground)]">1-click auto-send together</strong>, or tap <strong class="text-[var(--foreground)]">📱 1-Tap Send Poster + Message</strong> on your phone over HTTPS (<code class="font-mono">01</code>–<code id="hdrMaxCode" class="font-mono">31</code>)!
           </p>
         </div>
 
@@ -56,11 +56,14 @@
         </div>
       </div>
 
+      <!-- Dynamic Laptop Local Bridge / Security Context Banner -->
+      <div id="bridgeBanner" class="hidden"></div>
+
       <!-- Progress & Mode -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--card-border)]">
         <div class="flex-1 min-w-0 space-y-1.5">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span id="progressText" class="font-semibold text-[var(--foreground)] tabular-nums">0 / 13 Clean Ready Sent</span>
+            <span id="progressText" class="font-semibold text-[var(--foreground)] tabular-nums">0 / 26 Clean Ready Sent</span>
             <button id="resetSentBtn" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline">Reset Sent</button>
           </div>
           <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
@@ -101,7 +104,7 @@
     </div>
 
     <footer class="text-center text-xs text-[var(--muted-foreground)] pt-2 pb-6">
-      <strong>Note on WhatsApp Phone Limits:</strong> WhatsApp's <code>wa.me</code> links only pre-fill text (never images). For true <strong>image + message together</strong> on phone, import the 12 contacts once (<code>.vcf</code>) and tap <strong>📱 1-Tap Share Poster + Message</strong> → WhatsApp → type <code>01</code>–<code>12</code> → Send!
+      <strong>Note on WhatsApp Limits:</strong> Plain <code>wa.me</code> links only support text (never images). For true <strong>Poster + Message Together with zero manual downloads</strong>: run <code>python send_whatsapp_batch.py --ui</code> on your laptop for 1-click auto-send, or on your phone open the live HTTPS page, import the <span id="footerVcfCount">20</span> contacts once (<code>.vcf</code>), and tap <strong>📱 1-Tap Send Poster + Message</strong> → WhatsApp → <code>01</code>–<code id="footerMaxNum">31</code> → Send!
     </footer>
   </div>
 
@@ -116,6 +119,9 @@
     const EMBEDDED = JSON.parse(document.getElementById('embeddedPosters').textContent);
     const VCF_TEXT = JSON.parse(document.getElementById('vcfData').textContent);
 
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const isLocalhost = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+
     const STORAGE_SENT = 'sprint_phone_sent_v3';
     const STORAGE_EDITS = 'sprint_phone_edits_v3';
     const STORAGE_MODE = 'sprint_phone_mode_v3';
@@ -125,14 +131,27 @@
     let state = {
       filter: 'ready',
       search: '',
-      mode: localStorage.getItem(STORAGE_MODE) || 'phone',
+      mode: localStorage.getItem(STORAGE_MODE) || (isMobile ? 'phone' : 'web'),
       sent: JSON.parse(localStorage.getItem(STORAGE_SENT) || '{}'),
       edits: JSON.parse(localStorage.getItem(STORAGE_EDITS) || '{}'),
-      posters: {}, // num -> { name, url, blob?, dataUrl? }
+      posters: {}, // num -> { name, url, blob?, dataUrl?, file? }
       editingNum: null
     };
 
-    // Hydrate all 13 pre-embedded clean HD posters immediately!
+    let localBridge = {
+      connected: false,
+      wa_logged_in: false,
+      wa_launched: false,
+      busy: false,
+      mode: 'idle',
+      current_lead: null,
+      current_name: '',
+      status_message: '',
+      queue_remaining: [],
+      autoSend: true
+    };
+
+    // Hydrate all pre-embedded clean HD posters immediately!
     for (const [k, v] of Object.entries(EMBEDDED)) {
       state.posters[Number(k)] = { name: v.name, url: v.dataUrl, dataUrl: v.dataUrl, embedded: true };
     }
@@ -144,7 +163,7 @@
       el.classList.remove('hidden');
       el.style.borderColor = isError ? 'var(--error)' : 'var(--success)';
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 4500);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
     }
 
     function dataUrlToBlob(dataUrl) {
@@ -154,6 +173,19 @@
       const arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       return new Blob([arr], { type: mime });
+    }
+
+    function getPosterFileSync(num) {
+      const p = state.posters[num];
+      if (!p) return null;
+      if (p.file) return p.file;
+      if (!p.blob && p.dataUrl) {
+        p.blob = dataUrlToBlob(p.dataUrl);
+      }
+      if (!p.blob) return null;
+      const fname = p.name || `poster_${num}.jpg`;
+      p.file = new File([p.blob], fname, { type: p.blob.type || 'image/jpeg' });
+      return p.file;
     }
 
     async function getPosterBlob(num) {
@@ -235,7 +267,7 @@
         if (target) { setPosterForLead(target, file); matched++; }
       }
       render();
-      showToast(matched ? `Attached ${matched} additional poster${matched > 1 ? 's' : ''}!` : 'No filenames matched #19–#24 or clean brands.', !matched);
+      showToast(matched ? `Attached ${matched} additional poster${matched > 1 ? 's' : ''}!` : 'No filenames matched pending or clean unflagged brands.', !matched);
     }
 
     async function blobToPngBlob(blob) {
@@ -301,43 +333,245 @@
       showToast(`Saved ${a.download} to your phone gallery (it will be Photo #1 in Recents)!`);
     }
 
+    let bridgePollTimer = null;
+    function scheduleBridgePoll() {
+      if (!isLocalhost) return;
+      clearTimeout(bridgePollTimer);
+      const ms = (localBridge.busy || localBridge.mode === 'launching') ? 1200 : 5000;
+      bridgePollTimer = setTimeout(pollBridgeStatus, ms);
+    }
+
+    async function pollBridgeStatus() {
+      if (!isLocalhost) return;
+      try {
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        if (!res.ok) throw new Error('status error');
+        const data = await res.json();
+        if (!data || !data.bridge) throw new Error('not bridge');
+
+        let sentChanged = false;
+        if (data.sent_log) {
+          for (const [k, v] of Object.entries(data.sent_log)) {
+            if (v && v.status === 'sent' && !state.sent[k]) {
+              state.sent[k] = true;
+              sentChanged = true;
+            }
+          }
+          if (sentChanged) {
+            localStorage.setItem(STORAGE_SENT, JSON.stringify(state.sent));
+          }
+        }
+
+        const prevKey = JSON.stringify({
+          c: localBridge.connected, w: localBridge.wa_logged_in, l: localBridge.wa_launched,
+          b: localBridge.busy, m: localBridge.mode, cl: localBridge.current_lead,
+          sm: localBridge.status_message, qr: localBridge.queue_remaining
+        });
+
+        localBridge.connected = true;
+        localBridge.wa_logged_in = !!data.wa_logged_in;
+        localBridge.wa_launched = !!data.wa_launched;
+        localBridge.busy = !!data.busy;
+        localBridge.mode = data.mode || 'idle';
+        localBridge.current_lead = data.current_lead ?? null;
+        localBridge.current_name = data.current_name || '';
+        localBridge.status_message = data.status_message || '';
+        localBridge.queue_remaining = Array.isArray(data.queue_remaining) ? data.queue_remaining : [];
+
+        const nextKey = JSON.stringify({
+          c: localBridge.connected, w: localBridge.wa_logged_in, l: localBridge.wa_launched,
+          b: localBridge.busy, m: localBridge.mode, cl: localBridge.current_lead,
+          sm: localBridge.status_message, qr: localBridge.queue_remaining
+        });
+
+        if (sentChanged || prevKey !== nextKey) render();
+      } catch (_) {
+        if (localBridge.connected) {
+          localBridge.connected = false;
+          localBridge.busy = false;
+          render();
+        }
+      } finally {
+        scheduleBridgePoll();
+      }
+    }
+
+    async function sendViaLocalBridge(num) {
+      const lead = LEADS.find(l => l.num === num);
+      if (!lead || lead.flagged) return;
+      if (!lead.is_direct) {
+        await openWhatsApp(num);
+        return;
+      }
+      if (localBridge.busy) {
+        showToast('Auto-sender is already busy — wait a moment or click Stop.', true);
+        return;
+      }
+      localBridge.busy = true;
+      localBridge.current_lead = num;
+      localBridge.status_message = `Preparing #${String(num).padStart(2, '0')} ${lead.name}...`;
+      render();
+      try {
+        const res = await fetch('/api/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ num, message: getMessage(lead), auto_send: localBridge.autoSend })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          localBridge.busy = false;
+          localBridge.current_lead = null;
+          render();
+          showToast(data.error || 'Could not queue send.', true);
+          return;
+        }
+        showToast(localBridge.autoSend
+          ? `Sending #${String(num).padStart(2, '0')} ${lead.name} (poster + message together) via WhatsApp Web...`
+          : `Staging #${String(num).padStart(2, '0')} ${lead.name} in WhatsApp Web...`);
+        pollBridgeStatus();
+      } catch (_) {
+        localBridge.busy = false;
+        localBridge.current_lead = null;
+        render();
+        showToast('Local bridge connection lost.', true);
+      }
+    }
+
+    async function sendAllViaLocalBridge() {
+      if (localBridge.busy) return;
+      const targets = LEADS.filter(
+        l => l.status === 'ready' && l.is_direct && !l.flagged && !state.sent[l.num] && state.posters[l.num]
+      );
+      if (!targets.length) {
+        showToast('All ready direct-WhatsApp brands are already marked sent!');
+        return;
+      }
+      if (!confirm(`Send ${targets.length} unsent brands automatically with safe 35–65s delays?`)) return;
+      const messages = {};
+      for (const l of targets) messages[String(l.num)] = getMessage(l);
+      localBridge.busy = true;
+      localBridge.mode = 'batch';
+      localBridge.current_lead = targets[0].num;
+      localBridge.status_message = `Starting auto-send batch for ${targets.length} brands...`;
+      render();
+      try {
+        const res = await fetch('/api/send-batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nums: targets.map(l => l.num),
+            messages,
+            min_delay: 35,
+            max_delay: 65,
+            auto_send: localBridge.autoSend
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          localBridge.busy = false;
+          render();
+          showToast(data.error || 'Could not start batch.', true);
+          return;
+        }
+        showToast(`Queued ${data.count} brands — sending poster + message together safely!`);
+        pollBridgeStatus();
+      } catch (_) {
+        localBridge.busy = false;
+        render();
+        showToast('Local bridge connection lost.', true);
+      }
+    }
+
+    async function openWaViaLocalBridge() {
+      if (localBridge.busy) return;
+      localBridge.busy = true;
+      localBridge.mode = 'launching';
+      localBridge.status_message = 'Opening WhatsApp Web Chromium window...';
+      render();
+      try {
+        const res = await fetch('/api/open-wa', { method: 'POST' });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          localBridge.busy = false;
+          render();
+          showToast(data.error || 'Failed to launch WhatsApp Web.', true);
+          return;
+        }
+        showToast('Opening WhatsApp Web window — scan QR code if prompted.');
+        pollBridgeStatus();
+      } catch (_) {
+        localBridge.busy = false;
+        render();
+        showToast('Local bridge connection lost.', true);
+      }
+    }
+
+    async function stopLocalBridge() {
+      try {
+        await fetch('/api/stop', { method: 'POST' });
+        showToast('Stopping after the active step finishes...');
+        pollBridgeStatus();
+      } catch (_) {}
+    }
+
     async function shareBundle(num) {
       const lead = LEADS.find(l => l.num === num);
       if (!lead || lead.flagged) return;
-      const blob = await getPosterBlob(num);
-      if (!blob) {
+
+      if (localBridge.connected && lead.is_direct) {
+        await sendViaLocalBridge(num);
+        return;
+      }
+
+      const file = getPosterFileSync(num);
+      if (!file) {
         showToast(`Attach poster #${num} first.`, true);
         return;
       }
-      const fname = state.posters[num].name || `poster_${num}.jpg`;
-      const file = new File([blob], fname, { type: blob.type || 'image/jpeg' });
       const msg = getMessage(lead);
 
-      // Copy message as backup too in case an app strips share text
-      try { await navigator.clipboard.writeText(msg); } catch (_) {}
-
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], text: msg, title: lead.name });
+      if (isMobile) {
+        // Call navigator.share IMMEDIATELY with zero awaits beforehand so transient user gesture is preserved!
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], text: msg, title: lead.name });
+            state.sent[num] = true;
+            localStorage.setItem(STORAGE_SENT, JSON.stringify(state.sent));
+            render();
+            showToast(`Shared poster + message for #${num} ${lead.name}!`);
+            navigator.clipboard?.writeText(msg).catch(() => {});
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        if (!window.isSecureContext) {
+          showToast('Open https://mrtee-xs.github.io/sprint-whatsapp-launcher/ in Chrome/Safari over HTTPS so 1-tap Image + Message sharing works with zero downloads!', true);
+          return;
+        }
+        const copiedImg = await copyPosterToClipboard(num);
+        if (copiedImg) {
+          window.open(buildWhatsAppUrl(lead), '_blank', 'noopener');
           state.sent[num] = true;
           localStorage.setItem(STORAGE_SENT, JSON.stringify(state.sent));
           render();
-          showToast(`Shared poster + message for #${num} ${lead.name}!`);
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
+          showToast(`Poster #${String(num).padStart(2, '0')} copied + WhatsApp opened! Paste into chat and hit Send.`);
+        } else {
+          showToast('Open this page in Chrome (Android) or Safari (iOS) for 1-tap Image + Message together — or tap "💾 Save Poster" then "💬 Open Pre-Filled WA".', true);
         }
+        return;
       }
-      // Fallback when opened on PC or inside a browser without file-share support:
+
+      // Desktop without local bridge: copy poster image to clipboard + open WhatsApp Web with pre-filled message
       const copiedImg = await copyPosterToClipboard(num);
+      window.open(buildWhatsAppUrl(lead), '_blank', 'noopener');
+      state.sent[num] = true;
+      localStorage.setItem(STORAGE_SENT, JSON.stringify(state.sent));
+      render();
       if (copiedImg) {
-        window.open(buildWhatsAppUrl(lead), '_blank', 'noopener');
-        state.sent[num] = true;
-        localStorage.setItem(STORAGE_SENT, JSON.stringify(state.sent));
-        render();
-        showToast(`Poster #${num} copied & WhatsApp opened! Hit Ctrl+V → Enter → Enter.`);
+        showToast(`Poster #${String(num).padStart(2, '0')} copied & WhatsApp Web opened! Hit Ctrl+V → Enter (or run "python send_whatsapp_batch.py --ui" for 1-click auto-send!).`);
       } else {
-        showToast(`To send Image + Message together on your phone: tap "💾 Save Poster" (goes to Photo #1) then tap "💬 Open Pre-Filled WA"!`, true);
+        showToast(`WhatsApp opened for #${String(num).padStart(2, '0')}! Run "python send_whatsapp_batch.py --ui" on your laptop for 1-click auto-send together.`, true);
       }
     }
 
@@ -345,13 +579,13 @@
       const lead = LEADS.find(l => l.num === num);
       if (!lead || lead.flagged) return;
       let copiedImg = false;
-      if (state.mode === 'web') copiedImg = await copyPosterToClipboard(num);
+      if (state.mode === 'web' || !isMobile) copiedImg = await copyPosterToClipboard(num);
       window.open(buildWhatsAppUrl(lead), '_blank', 'noopener');
       state.sent[num] = true;
       localStorage.setItem(STORAGE_SENT, JSON.stringify(state.sent));
       render();
       if (copiedImg) {
-        showToast(`Poster #${num} copied + WA Web opened! Hit Ctrl+V → Enter → Enter.`);
+        showToast(`Poster #${String(num).padStart(2, '0')} copied + WhatsApp Web opened! Hit Ctrl+V → Enter.`);
       } else if (lead.is_direct) {
         showToast(`Opened #${num} ${lead.name} in WhatsApp with message pre-filled!`);
       } else {
@@ -360,13 +594,14 @@
     }
 
     function downloadVcf() {
+      const vcfCount = LEADS.filter(l => l.status === 'ready' && l.is_direct && !l.flagged).length;
       const blob = new Blob([VCF_TEXT], { type: 'text/vcard;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'sprint_12_clean_contacts.vcf';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-      showToast('Downloaded sprint_12_clean_contacts.vcf! Tap it on your phone to import all 12 brands in 1 tap.');
+      showToast(`Downloaded sprint_12_clean_contacts.vcf! Tap it on your phone to import all ${vcfCount} clean direct-WA brands in 1 tap.`);
     }
 
     function downloadStandaloneHtml() {
@@ -392,6 +627,8 @@
       const docClone = document.documentElement.cloneNode(true);
       docClone.querySelector('#cardsGrid').innerHTML = '';
       docClone.querySelector('#filterBar').innerHTML = '';
+      const bb = docClone.querySelector('#bridgeBanner');
+      if (bb) { bb.innerHTML = ''; bb.className = 'hidden'; }
       docClone.querySelector('#toast').classList.add('hidden');
       let out = '<!DOCTYPE html>\n' + docClone.outerHTML;
       if (!out.includes('id="standalone-fallback"')) {
@@ -403,11 +640,105 @@
       a.download = 'phone_1tap_whatsapp_launcher.html';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-      showToast('Saved phone_1tap_whatsapp_launcher.html (includes all 13 clean HD posters baked inside!).');
+      showToast(`Saved phone_1tap_whatsapp_launcher.html (includes all ${Object.keys(state.posters).length} clean HD posters baked inside!).`);
     }
 
     function escapeHtml(str) {
       return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function formatNumRanges(nums) {
+      if (!nums.length) return '';
+      const sorted = [...new Set(nums)].sort((a, b) => a - b);
+      const parts = [];
+      let start = sorted[0], prev = sorted[0];
+      const pad = n => '#' + String(n).padStart(2, '0');
+      for (let i = 1; i <= sorted.length; i++) {
+        if (i < sorted.length && sorted[i] === prev + 1) {
+          prev = sorted[i];
+        } else {
+          parts.push(start === prev ? pad(start) : `${pad(start)}–${pad(prev)}`);
+          if (i < sorted.length) start = prev = sorted[i];
+        }
+      }
+      return parts.join(' & ');
+    }
+
+    function renderBridgeBanner() {
+      const banner = document.getElementById('bridgeBanner');
+      if (!banner) return;
+
+      if (localBridge.connected) {
+        const unsentDirect = LEADS.filter(
+          l => l.status === 'ready' && l.is_direct && !l.flagged && !state.sent[l.num] && state.posters[l.num]
+        ).length;
+        const waBadge = localBridge.wa_logged_in
+          ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--secondary)] text-[var(--success)] border border-[var(--border)]">✅ WhatsApp Web Connected</span>'
+          : (localBridge.wa_launched
+              ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--secondary)] text-[var(--warning)] border border-[var(--border)]">🔄 Opening / Scan QR</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)]">⚪ WhatsApp Web Idle</span>');
+
+        banner.className = 'rounded-xl border border-[var(--success)] bg-[var(--background)] p-3 space-y-2';
+        banner.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <span class="text-xs font-bold text-[var(--success)]">🟢 Laptop 1-Click Auto-Sender Ready</span>
+              ${waBadge}
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <label class="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--foreground)] cursor-pointer select-none">
+                <input id="bridgeAutoSendChk" type="checkbox" ${localBridge.autoSend ? 'checked' : ''} class="rounded border-[var(--border)]" />
+                <span>Auto-Send Immediately</span>
+              </label>
+              <button id="bridgeOpenWaBtn" type="button" ${localBridge.busy ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-85 disabled:opacity-50 transition">
+                🔗 Open WhatsApp Web
+              </button>
+              <button id="bridgeSendAllBtn" type="button" ${localBridge.busy || !unsentDirect ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-50 transition">
+                🚀 Auto-Send All Unsent (${unsentDirect})
+              </button>
+              ${localBridge.busy ? `
+                <button id="bridgeStopBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[var(--error)] text-white hover:opacity-90 transition">
+                  ⏹ Stop
+                </button>
+              ` : ''}
+            </div>
+          </div>
+          ${localBridge.status_message ? `<p class="text-xs text-[var(--muted-foreground)] font-medium">${escapeHtml(localBridge.status_message)}</p>` : ''}
+        `;
+
+        const chk = document.getElementById('bridgeAutoSendChk');
+        if (chk) chk.onchange = e => { localBridge.autoSend = e.target.checked; render(); };
+        const openBtn = document.getElementById('bridgeOpenWaBtn');
+        if (openBtn) openBtn.onclick = openWaViaLocalBridge;
+        const sendAllBtn = document.getElementById('bridgeSendAllBtn');
+        if (sendAllBtn) sendAllBtn.onclick = sendAllViaLocalBridge;
+        const stopBtn = document.getElementById('bridgeStopBtn');
+        if (stopBtn) stopBtn.onclick = stopLocalBridge;
+        return;
+      }
+
+      if (!window.isSecureContext) {
+        banner.className = 'rounded-xl border border-[var(--warning)] bg-[var(--background)] p-3 text-xs space-y-1';
+        banner.innerHTML = `
+          <p class="font-bold text-[var(--warning)]">⚠️ Opened from local file:// — 1-Tap Image + Message sharing needs HTTPS</p>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            Open the live HTTPS page in Chrome/Safari so tapping <strong>📱 1-Tap Send Poster + Message</strong> sends poster &amp; caption together with zero downloads:
+            <a href="https://mrtee-xs.github.io/sprint-whatsapp-launcher/" class="text-[var(--link)] font-semibold underline break-all">https://mrtee-xs.github.io/sprint-whatsapp-launcher/</a>
+          </p>
+        `;
+        return;
+      }
+
+      if (!isMobile) {
+        banner.className = 'rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs text-[var(--muted-foreground)] flex flex-wrap items-center justify-between gap-2';
+        banner.innerHTML = `
+          <span>💻 <strong class="text-[var(--foreground)]">Want true 1-Click Auto-Send Together on Laptop (zero manual attach/Ctrl+V)?</strong> Run in your repo folder: <code class="font-mono text-[var(--foreground)]">python send_whatsapp_batch.py --ui</code></span>
+        `;
+        return;
+      }
+
+      banner.className = 'hidden';
+      banner.innerHTML = '';
     }
 
     function renderFilters() {
@@ -449,9 +780,26 @@
 
       const readyLeads = LEADS.filter(l => l.status === 'ready');
       const readySent = readyLeads.filter(l => state.sent[l.num]).length;
-      document.getElementById('progressText').textContent = `${readySent} / ${readyLeads.length} Clean Ready Sent • ${Object.keys(state.posters).length} HD Posters Baked In`;
-      document.getElementById('progressBar').style.width = `${Math.round((readySent / readyLeads.length) * 100)}%`;
+      const posterCount = Object.keys(state.posters).length;
+      const vcfCount = readyLeads.filter(l => l.is_direct && !l.flagged).length;
+      const maxNum = LEADS.reduce((mx, l) => Math.max(mx, l.num), 0);
 
+      document.title = `Phone 1-Tap WhatsApp Launcher — ${posterCount} Clean Posters Pre-Loaded`;
+      const hdrReadyCount = document.getElementById('hdrReadyCount');
+      if (hdrReadyCount) hdrReadyCount.textContent = String(readyLeads.length);
+      const hdrRangeText = document.getElementById('hdrRangeText');
+      if (hdrRangeText) hdrRangeText.textContent = formatNumRanges(readyLeads.map(l => l.num));
+      const hdrMaxCode = document.getElementById('hdrMaxCode');
+      if (hdrMaxCode) hdrMaxCode.textContent = String(maxNum).padStart(2, '0');
+      const footerVcfCount = document.getElementById('footerVcfCount');
+      if (footerVcfCount) footerVcfCount.textContent = String(vcfCount);
+      const footerMaxNum = document.getElementById('footerMaxNum');
+      if (footerMaxNum) footerMaxNum.textContent = String(maxNum).padStart(2, '0');
+
+      document.getElementById('progressText').textContent = `${readySent} / ${readyLeads.length} Clean Ready Sent • ${posterCount} HD Posters Baked In`;
+      document.getElementById('progressBar').style.width = `${readyLeads.length ? Math.round((readySent / readyLeads.length) * 100) : 0}%`;
+
+      renderBridgeBanner();
       renderFilters();
 
       const q = state.search.trim().toLowerCase();
@@ -479,6 +827,20 @@
         const msg = getMessage(lead);
         const isEditing = state.editingNum === lead.num;
         const numPad = String(lead.num).padStart(2, '0');
+        const isSendingThis = localBridge.connected && localBridge.busy && localBridge.current_lead === lead.num;
+
+        let shareBtnLabel = '';
+        if (localBridge.connected && lead.is_direct) {
+          shareBtnLabel = isSendingThis
+            ? '⏳ Sending Poster + Message...'
+            : (localBridge.autoSend ? '🚀 1-Click Send Poster + Message Together' : '⚡ Attach Poster + Caption in WA Web');
+        } else if (!lead.is_direct) {
+          shareBtnLabel = `📋 Copy Poster + Open ${lead.phone_display}`;
+        } else if (isMobile) {
+          shareBtnLabel = '📱 1-Tap Send Poster + Message Together';
+        } else {
+          shareBtnLabel = '💻 Copy Poster + Open WA Web (Ctrl+V)';
+        }
 
         if (lead.flagged) {
           return `
@@ -534,7 +896,7 @@
                 </div>
               ` : `
                 <div class="min-w-0 flex-1">
-                  <p class="text-xs font-medium text-[var(--foreground)]">Waiting for Batch 4 render</p>
+                  <p class="text-xs font-medium text-[var(--foreground)]">Waiting for Batch ${lead.batch} render</p>
                   <p class="text-xs font-mono text-[var(--muted-foreground)] truncate">${escapeHtml(lead.poster_file)}</p>
                 </div>
                 <label class="cursor-pointer shrink-0 px-2.5 py-1.5 rounded-md text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">
@@ -560,12 +922,12 @@
             <!-- Primary Actions -->
             <div class="mt-auto space-y-2 pt-1">
               ${poster ? `
-                <button data-share="${lead.num}" type="button" class="w-full py-2.5 px-3 rounded-lg text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
-                  📱 1-Tap Share Poster + Message Together
+                <button data-share="${lead.num}" type="button" ${isSendingThis ? 'disabled' : ''} class="w-full py-2.5 px-3 rounded-lg text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-75 transition">
+                  ${escapeHtml(shareBtnLabel)}
                 </button>
               ` : ''}
               <button data-open-wa="${lead.num}" type="button" class="w-full py-2 px-3 rounded-lg text-xs font-semibold ${poster ? 'bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)]' : 'bg-[var(--primary)] text-[var(--primary-foreground)]'} hover:opacity-90 transition">
-                ${lead.is_direct ? '💬 Open Pre-Filled WhatsApp Chat' : `↗ Open ${lead.phone_display}`}
+                ${lead.is_direct ? '💬 Open Pre-Filled Text Only' : `↗ Open ${escapeHtml(lead.phone_display)}`}
               </button>
 
               <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
@@ -664,6 +1026,7 @@
 
     (async function init() {
       await loadExtraPostersDB();
+      if (isLocalhost) await pollBridgeStatus();
       render();
     })();
   </script>

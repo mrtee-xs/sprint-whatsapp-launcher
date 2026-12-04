@@ -179,16 +179,28 @@ def main() -> None:
     LEADS_JSON.write_text(json.dumps(leads, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # Inject updated JSON payloads into index.html
-    ready_count = sum(1 for l in leads if l.get("status") == "ready")
+    ready_leads = [l for l in leads if l.get("status") == "ready"]
+    ready_count = len(ready_leads)
     flagged_count = sum(1 for l in leads if l.get("flagged"))
+    max_num = max((int(l["num"]) for l in leads), default=0)
     html = replace_json_script(html, "appData", leads)
     html = replace_json_script(html, "embeddedPosters", embedded)
     html = replace_json_script(html, "vcfData", vcf_text)
 
-    # Refresh header badge counts cleanly
+    # Refresh header, title, badge, and footer counts cleanly
+    html = re.sub(
+        r"<title>Phone 1-Tap WhatsApp Launcher — \d+ Clean Posters Pre-Loaded</title>",
+        f"<title>Phone 1-Tap WhatsApp Launcher — {len(embedded)} Clean Posters Pre-Loaded</title>",
+        html,
+    )
     html = re.sub(r"✅ \d+ HD Posters Pre-Loaded", f"✅ {len(embedded)} HD Posters Pre-Loaded", html)
     html = re.sub(r"🚩 \d+ Flagged Excluded", f"🚩 {flagged_count} Flagged Excluded", html)
     html = re.sub(r"📇 1-Tap Save \d+ Contacts \(\.vcf\)", f"📇 1-Tap Save {vcf_count} Contacts (.vcf)", html)
+    html = re.sub(r'(<span id="hdrReadyCount">)\d+(</span>)', rf"\g<1>{ready_count}\g<2>", html)
+    html = re.sub(r'(<code id="hdrMaxCode"[^>]*>)\d+(</code>)', rf"\g<1>{max_num:02d}\g<2>", html)
+    html = re.sub(r"0 / \d+ Clean Ready Sent", f"0 / {ready_count} Clean Ready Sent", html)
+    html = re.sub(r'(<span id="footerVcfCount">)\d+(</span>)', rf"\g<1>{vcf_count}\g<2>", html)
+    html = re.sub(r'(<code id="footerMaxNum">)\d+(</code>)', rf"\g<1>{max_num:02d}\g<2>", html)
 
     INDEX_HTML.write_text(html, encoding="utf-8")
     print(

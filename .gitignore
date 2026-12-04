@@ -1,6 +1,7 @@
 wa_session_profile/
 sent_log.json
 posters/
+.poster_cache/
 __pycache__/
 *.pyc
 .DS_Store
