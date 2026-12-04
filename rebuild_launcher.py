@@ -121,6 +121,22 @@ def build_vcf(leads: list[dict]) -> tuple[str, int]:
     return "".join(blocks), len(blocks)
 
 
+def format_num_ranges(nums: list[int]) -> str:
+    if not nums:
+        return ""
+    s = sorted(set(nums))
+    parts: list[str] = []
+    start = prev = s[0]
+    for n in s[1:] + [None]:
+        if n is not None and n == prev + 1:
+            prev = n
+        else:
+            parts.append(f"#{start:02d}" if start == prev else f"#{start:02d}–#{prev:02d}")
+            if n is not None:
+                start = prev = n
+    return " &amp; ".join(parts)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Rebuild index.html & VCF with newly verified clean posters.")
     parser.add_argument("--approve", type=str, default="", help="Comma-separated lead numbers that passed visual QC (e.g. 19,20,21)")
@@ -183,6 +199,7 @@ def main() -> None:
     ready_count = len(ready_leads)
     flagged_count = sum(1 for l in leads if l.get("flagged"))
     max_num = max((int(l["num"]) for l in leads), default=0)
+    range_html = format_num_ranges([int(l["num"]) for l in ready_leads])
     html = replace_json_script(html, "appData", leads)
     html = replace_json_script(html, "embeddedPosters", embedded)
     html = replace_json_script(html, "vcfData", vcf_text)
@@ -196,11 +213,12 @@ def main() -> None:
     html = re.sub(r"✅ \d+ HD Posters Pre-Loaded", f"✅ {len(embedded)} HD Posters Pre-Loaded", html)
     html = re.sub(r"🚩 \d+ Flagged Excluded", f"🚩 {flagged_count} Flagged Excluded", html)
     html = re.sub(r"📇 1-Tap Save \d+ Contacts \(\.vcf\)", f"📇 1-Tap Save {vcf_count} Contacts (.vcf)", html)
-    html = re.sub(r'(<span id="hdrReadyCount">)\d+(</span>)', rf"\g<1>{ready_count}\g<2>", html)
-    html = re.sub(r'(<code id="hdrMaxCode"[^>]*>)\d+(</code>)', rf"\g<1>{max_num:02d}\g<2>", html)
+    html = re.sub(r'(<span id="hdrReadyCount">)\d+(</span>)', lambda m: m.group(1) + str(ready_count) + m.group(2), html)
+    html = re.sub(r'(<span id="hdrRangeText">).*?(</span>)', lambda m: m.group(1) + range_html + m.group(2), html)
+    html = re.sub(r'(<code id="hdrMaxCode"[^>]*>)\d+(</code>)', lambda m: m.group(1) + f"{max_num:02d}" + m.group(2), html)
     html = re.sub(r"0 / \d+ Clean Ready Sent", f"0 / {ready_count} Clean Ready Sent", html)
-    html = re.sub(r'(<span id="footerVcfCount">)\d+(</span>)', rf"\g<1>{vcf_count}\g<2>", html)
-    html = re.sub(r'(<code id="footerMaxNum">)\d+(</code>)', rf"\g<1>{max_num:02d}\g<2>", html)
+    html = re.sub(r'(<span id="footerVcfCount">)\d+(</span>)', lambda m: m.group(1) + str(vcf_count) + m.group(2), html)
+    html = re.sub(r'(<code id="footerMaxNum">)\d+(</code>)', lambda m: m.group(1) + f"{max_num:02d}" + m.group(2), html)
 
     INDEX_HTML.write_text(html, encoding="utf-8")
     print(
