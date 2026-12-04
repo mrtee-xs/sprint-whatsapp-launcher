@@ -57,6 +57,9 @@ def find_poster_file(lead: dict, posters_dir: Path) -> Path | None:
             return f
     kws = [k.lower() for k in lead.get("keywords", []) if len(k) >= 3]
     for f in files:
+        # Never keyword-match a poster explicitly prefixed with another lead number
+        if re.match(r"^#?\d+(?:\D|$)", f.stem.strip()):
+            continue
         if any(k in f.stem.lower() for k in kws):
             return f
     return None
