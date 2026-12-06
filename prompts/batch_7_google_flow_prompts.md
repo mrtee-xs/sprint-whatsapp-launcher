@@ -27,11 +27,11 @@ Redesign this uploaded vertical 4:5 editorial red Instagram-UI burger advertisem
   "NOT JUST BURGERS... IT'S AN
   OBSESSION."
 
-3. Middle Pitch-Black Instagram Post Bar (Replacing SPICY ERA caption & verified verified account details cleanly!)
+3. Middle Pitch-Black Instagram Post Bar (Replacing SPICY ERA caption & verified account details cleanly!)
 - Preserve exact top icon row (solid red heart, white speech bubble, white repost arrows, white paper-plane send icon left; white bookmark ribbon far right).
 - Replace caption lines directly beneath neatly with crisp clean white UI sans-serif, incorporating Bussin Grills' real verified Ajah phone & location cleanly inside the existing caption text slot (without adding extra bars):
   - White Avatar Circle left + bold white handle + blue verified check mark: "BUSSIN GRILLS"
-  - Crisp clean white Instagram caption text: "**BUSSIN GRILLS** Best Grills, Street Sandwich Boxes & Loaded Burgers in Ajah. Order via WhatsApp: 0916 039 2103  •  HFP Eastline Complex, Ajah"
+  - Crisp clean white Instagram caption text (with bold "BUSSIN GRILLS" prefix): "BUSSIN GRILLS Best Grills, Street Sandwich Boxes & Loaded Burgers in Ajah. Order via WhatsApp: 0916 039 2103  •  HFP Eastline Complex, Ajah"
   - Small grey date/tag row below circle avatar: "BUSSIN GRILLS" / "Ajah • Lagos"
 
 4. Lower Crimson Showcase Zone (Exact 1-to-1 Placement)
