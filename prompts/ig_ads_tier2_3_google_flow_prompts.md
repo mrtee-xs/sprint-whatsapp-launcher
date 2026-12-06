@@ -65,14 +65,11 @@ Redesign this uploaded vertical 4:5 warm festive luxury gifting advertisement wh
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0912 206 2575`) — Send WITH the image attached:**
-> Hi CGD Store team! Please kindly forward this to the founder / marketing manager 🙏
+> CGD Store, created this Lekki Phase 1 End-of-Year gifting poster for your hampers and keepsake frames — use it at zero cost.
 >
-> Saw your End-of-Year gifting IG ad running — love your **Lekki Phase 1 (`59b Fola Osibo Rd`)** black-and-gold luxury vibe! So I designed this warm **December Gifts, Curated for You** editorial campaign poster featuring luxury hampers, custom frames & gold accents (with `0912 206 2575` baked right in). Feel free to run it in your ads completely free!
->
-> I design high-converting festive visuals for upscale Lagos brands. Want me to build matching End-of-Year promo posters for your **Balloon Bouquets** and **Corporate Bulk Gifting** packages too?
+> Interested in custom ad creatives for your balloon bouquets and corporate bulk gift boxes? Happy to text my quick pricing.
 
 > **IG Post Comment (`@customgiftsanddesigns`):** `Lekki's gifting HQ deserves editorial-grade ads! Just dropped a bespoke "December Gifts, Curated for You" poster for @customgiftsanddesigns in your WhatsApp/DM 🎁✨🔥`
-
 ---
 
 ## 10. MUZI CHINESE CUISINE (`@muzichinesecuisine`)
@@ -112,14 +109,11 @@ Redesign this uploaded vertical 4:5 editorial sunlit beverage advertisement whil
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0808 888 8063`) — Send WITH the image attached:**
-> Hi Muzi Express team! Please kindly forward this to the manager / creative lead 🙏
+> Muzi Express, turned your Abuja See Tea brown-sugar boba into a glossy editorial ad poster — post or boost it completely free.
 >
-> Saw your Abuja IG ads pulling huge views — noticed you've got iconic **"See Tea" boba** shots on your grid without branded static ad posters to match! So I created this magazine-style **"TIME FOR A BOBA BREAK"** poster featuring your exact `See Tea` tiger-stripe boba cup, Drip Mall address, and `0808 888 8063` baked right in. Feel free to post & boost it completely free!
->
-> Want me to build matching editorial posters for your **Lunch Packs**, **Single Combos**, and **Family Combos** next?
+> Would you like matching studio flyers for your Chinese Lunch Packs, Single Combos & Family Combos? Let me know and I'll send rates.
 
 > **IG Post Comment (`@muzichinesecuisine`):** `Abuja's "See Tea" boba needed a magazine-level static ad poster! Just dropped a fire custom design for @muzichinesecuisine in your WhatsApp/DM 🧋🔥🥢`
-
 ---
 
 ## 11. SOSO-SCENTS (`@sososcentss`)
@@ -159,14 +153,11 @@ Redesign this uploaded vertical 4:5 dramatic luxury fragrance stage poster while
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0913 443 7142`) — Send WITH the image attached:**
-> Hi Soso-Scents team! Please kindly forward this to Soso / the brand lead 🙏
+> Soso-Scents, designed a 3-tier luxury spotlight poster for your Lattafa & Arabian December fragrance sale — share it on the house.
 >
-> Saw your **December Fragrance Sales** IG ads running from **Gwarinpa, Abuja** — your Lattafa, Arabian & Designer catalog deserves a proper luxury spotlight ad alongside your talking-head reels! So I designed this dramatic 3-tier **Soso-Scents** fragrance poster (with `0913 443 7142` and Nationwide Delivery baked in). Feel free to run it completely free!
->
-> Want me to create 5 matching luxury fragrance posters spotlighting your **Lattafa bestsellers**, **Perfume Oils**, and **Gift Sets** for December?
+> Looking for 5 static bottle-spotlight creatives to run alongside your Gwarinpa fragrance reels? Ask anytime for my pricing.
 
 > **IG Post Comment (`@sososcentss`):** `Gwarinpa's Arabian & Designer fragrance plug needed a glossy editorial ad poster! Just dropped a custom December Sale visual for @sososcentss in your WhatsApp/DM ✨🧴🔥`
-
 ---
 
 ## 12. MOJAD RUGS & CARPETS (`@mojad_rugsandcarpets`)
@@ -207,16 +198,11 @@ Redesign this uploaded vertical 4:5 architectural interior design advertisement 
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0805 430 0265`) — Send WITH BOTH `#12 Mojad Rugs` AND `#13 Fola Utensils` images attached!**
-> Good day Madam Folashade / House of Mojad team! 🙏
+> Madam Folashade, crafted two free luxury ad posters covering both Mojad's cream wave rugs and Fola Utensils' cookware — boost both free.
 >
-> Saw your Instagram ad running for your luxury cream wave rugs (`@mojad_rugsandcarpets`) and your **Fola Utensils** cookware page (`@folautensils`) — your 32 Seinde Callisto showroom pieces look straight out of Architectural Digest! So I designed **two completely free luxury campaign posters**:
-> 1. **Mojad Rugs & Carpets** showcasing your signature 3D sculpted cream wave rug in an editorial living room (`0805 430 0265`)
-> 2. **Fola Utensils** showcasing your matte non-stick cookware set without crude emoji stickers!
->
-> Feel free to post and run both in your Instagram ads completely free! If you'd like a cohesive 10-poster monthly visual pack covering both **House of Mojad / Rugs** and **Fola Utensils**, should I share my quick bundle rate?
+> Open to a monthly 10-poster visual pack split between House of Mojad and Fola Utensils? I can share my 2-store bundle price.
 
 > **IG Post Comment (`@mojad_rugsandcarpets`):** `That sculpted cream wave rug looks straight out of Architectural Digest! Just sent two custom luxury ad posters (for Mojad Rugs + @folautensils) to your WhatsApp/DM ✨🛋️🔥`
-
 ---
 
 ## 13. FOLA UTENSILS (`@folautensils` — Sister Store to House of Mojad)
@@ -256,11 +242,12 @@ Redesign this uploaded vertical 4:5 sunlit modern kitchenware campaign poster wh
 ```
 
 ### Outreach Message (WhatsApp + IG DM)
-> **WhatsApp (`0805 430 0265`) — Pitch together with `#12 Mojad Rugs` (2-for-1 Sister Store Bundle!):**
-> *(See combined WhatsApp pitch under #12 Mojad Rugs & Carpets — send both `#12` and `#13` together to `0805 430 0265`!)*
+> **WhatsApp (`0805 430 0265` — Pitch together with `#12 Mojad Rugs`, or IG DM `@folautensils`):**
+> Fola Utensils, designed a sleek non-stick cookware spotlight poster with zero messy price stickers — post it for your Oshodi showroom free.
+>
+> Want 5 clean cookware ad visuals for your food warmers & stainless pot sets? Reply here and I'll text the sister-store deal.
 
 > **IG Post Comment (`@folautensils`):** `Premium non-stick cookware sets deserve cleaner visuals than emoji price stickers! Just sent a crisp boutique cookware poster for @folautensils to your WhatsApp/DM 🍳✨🔥`
-
 ---
 
 ## 14. PHARMADEY PHARMACY (`@pharmadeypharmacyy`)
@@ -314,14 +301,11 @@ Redesign this uploaded vertical 4:5 clinical-luxury wellness & supplement advert
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0808 299 7504`) — Send WITH the image attached:**
-> Hi PharmAdey Pharmacy team! Please kindly forward this to the managing pharmacist / brand lead 🙏
+> PharmAdey, mocked up a clinical Thorne-grade poster for your Surulere USA Supplements lineup — post it in your ads for free.
 >
-> Saw your **New USA Supplements Arrivals** ad running from **Surulere (`12 Agbonyin Ave`)** — products like Magnesium Glycinate, Omega-3 & NAD+ convert 3x better when the creative looks clinical and trustworthy like Thorne or AG1! So I designed this ultra-clean **Trusted USA Supplements** ad poster featuring your exact lineup, Free Pharmacist Consultation trust hook, and `0808 299 7504` baked in. Feel free to run it completely free!
->
-> *(Note: I placed your profile WhatsApp `0808 299 7504` on the button — want me to swap in `0808 184 3801` or create matching clean posters for your **Children's Multivitamins** & **NAD+ / Oil of Oregano** arrivals?)*
+> Need matching clean visuals for your Children's Multivitamins & NAD+ drops (or a free swap to 0808 184 3801)? Should I send rates?
 
 > **IG Post Comment (`@pharmadeypharmacyy`):** `USA supplement arrivals like Magnesium Glycinate & NAD+ deserve Thorne-grade clinical visuals! Just sent a custom campaign poster to your WhatsApp/DM 💊✨🇳🇬`
-
 ---
 
 ## 15. MARVEL BATHROOMS & KITCHEN (`@marvel_bathrooms_and_kitchen`)
@@ -362,14 +346,11 @@ Redesign this uploaded vertical 4:5 architectural luxury kitchen appliance campa
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0802 322 3302`) — Send WITH the image attached:**
-> Good day Marvel Bathroom & Kitchen team! Please kindly forward this to the MD / showroom manager 🙏
+> Marvel Kitchen, built an architectural kitchen poster showcasing your Hotpoint & Nesta hobs and hoods instead of a flat logo — run it free.
 >
-> Saw your Instagram ad running for **Nesta** & **Hotpoint** kitchen appliances — right now you're paying Meta to boost just a plain green logo on a black screen! People buy modern kitchens when they *visualize* the hob and hood inside a sleek home. So I designed this architectural **Innovation Meets Style** poster for **Marvel Bathroom & Kitchen** (`www.marvel.com.ng` & `0802 322 3302` baked right in). Feel free to swap it into your live IG ad completely free!
->
-> Want me to create 5 matching architectural posters showcasing your **Hotpoint Built-in Ovens**, **Nesta Gas Hobs**, and **Bathroom Suites** for your Odunade showroom?
+> Want 5 interior-staged appliance posters covering your built-in ovens and Odunade bathroom suites? Say yes for my package breakdown.
 
 > **IG Post Comment (`@marvel_bathrooms_and_kitchen`):** `Boosting an architectural kitchen scene will crush a plain floating logo on IG ads! Just sent a Bosch-level Hotpoint & Nesta ad poster to your WhatsApp/DM 🔥🏠✨`
-
 ---
 
 ## 16. LASHENNY CATERING SERVICES (`@lashenny_cateringservices`)
@@ -416,14 +397,11 @@ Redesign this uploaded vertical 4:5 overhead Nigerian culinary campaign poster w
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0812 183 8383`) — Send WITH the image attached:**
-> Hi Chef Shenny / Lashenny Catering team! 🙏
+> Chef Shenny, put together an overhead Amala & Ewedu poster with your Food Safety badge — test it on your ads free.
 >
-> Saw your **AMALA LOVERS, THIS ONE IS FOR YOU!** IG ad running today — loved your cooler & outdoor catering setup! Put together this super clean overhead **Amala, Ewedu & Buka Stew** promo poster featuring your **Food Safety 2&3 Certified** trust badge and `0812 183 8383` baked right in. Feel free to post & boost it completely free!
->
-> I design high-converting food & event catering visuals for Lagos caterers. Want me to build a matching 5-poster December pack for your **Corporate Bulk Meals**, **Grillz**, and **Christmas Event Trays**?
+> If you want matching December visuals for your corporate bulk meals, grills, or event trays, can I text over my price list?
 
 > **IG Post Comment (`@lashenny_cateringservices`):** `Amala lovers deserve an overhead billboard poster to match that ad! Just dropped a custom Chef Shenny poster in your WhatsApp/DM 🍲🔥🎄`
-
 ---
 
 ## 17. MAELEE BAKERY (`@maelee_bakery`)
@@ -464,14 +442,11 @@ Redesign this uploaded vertical 4:5 Parisian artisanal patisserie campaign poste
 
 ### Outreach Message (WhatsApp + IG DM)
 > **IG DM (`@maelee_bakery`) — Send WITH the image attached:**
-> Hi Maelee Bakery team! 🌿✨
+> Maelee Bakery, stayed true to your olive-and-gold feed and crafted an editorial Christmas cookie poster for your 48hr pre-orders — use it free.
 >
-> Honestly, your olive-green & champagne-ivory feed is already one of the cleanest bakery aesthetics in Nigeria — so I made sure not to touch your brand palette! I turned your plant-based holiday cookie style into this **Parisian patisserie IG ad poster** (`"It's tiiiiiiiime"`) built specifically for paid Meta ads, with your **48hr Pre-Order** & `@maelee_bakery` baked cleanly in. Feel free to boost or post it completely free!
->
-> **Want me to add a WhatsApp order number or price tag onto this exact design for free?** I also build matching luxury ad posters for your **Hand-Finished Chocolate Yule Log** and **Christmas Cookie Gift Boxes** if you'd like!
+> Want me to drop your WhatsApp order line onto this artwork at no charge, or share pricing for Yule Log & Cookie Box promos?
 
 > **IG Post Comment (`@maelee_bakery`):** `Your botanical olive & gold aesthetic is already top-tier — just dropped a custom Parisian-style "It's tiiiiiiiime" Christmas Cookie ad poster in your DM! 🍫🌿🎄`
-
 ---
 
 ## 18. PINCETO LIFESTYLE (`@pinceto_lifestyle`)
@@ -512,14 +487,11 @@ Redesign this uploaded vertical 4:5 architectural home-decor advertisement while
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0807 371 3659`) — Send WITH the image attached:**
-> Hi Pincéto Lifestyle team! 🙏
+> Pinceto Lifestyle, styled a warm Zara Home editorial ad poster for your Ikota watch organizers and statement pieces — share it free.
 >
-> Saw your **Ikota (`Shop E9 & E10`)** Black Friday & watch-box showcase running on IG — your luxury pieces look far better than handheld store videos can show! So I designed this Zara Home-style **Luxe & Chic** editorial ad poster featuring your watch organizer, frames & furniture (`0807 371 3659` + Ikota Shopping Complex baked right in). Feel free to post & boost it completely free!
->
-> Want me to create a matching 5-poster December collection highlighting your **Àlárí Dining Pieces**, **Luxury Watch Boxes**, and **Statement Furniture**?
+> Interested in 5 matching studio flyers for your Àlárí dining sets and photo frames? Reply and I'll send over my quick rates.
 
 > **IG Post Comment (`@pinceto_lifestyle`):** `Your Ikota luxury home pieces deserve Zara Home-level ad posters! Just sent a custom Pincéto editorial ad visual to your WhatsApp/DM 🛋️✨🔥`
-
 ---
 
 ## 19. JBDON PERFUMES (`@jbdonperfumes_`)
@@ -563,14 +535,11 @@ Redesign this uploaded vertical 4:5 dramatic fragrance campaign poster while str
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (Asaba: `0813 508 3164` | Backup Agbor: `0814 684 9851`) — Send WITH the image attached:**
-> Hi JBDon Perfumes team! Please kindly forward this to the founder / sales lead 🙏
+> JBDon Perfumes, created an amber-lit luxury fragrance sale poster with both your Asaba and Agbor lines ready — boost it free.
 >
-> Saw your **Ember Sales** IG ad running today — you've served 1,000+ customers across **Asaba & Agbor**, and boosting plain white text notes doesn't do your scents justice! So I created this glossy luxury fragrance ad poster for **JBDon Perfumes** (with both `0813 508 3164` Asaba & `0814 684 9851` Agbor + `linktr.ee/jbdonperfumes` baked right in). Feel free to boost & share it completely free!
->
-> Want me to design 5 matching high-converting posters for your **Wholesale Fragrance Oil Bundles**, **Bodysprays**, and **December Promo Drops**?
+> Need 5 sleek bottle-ad creatives for your Ember wholesale fragrance oil bundles and bodysprays? Happy to text my quick pricing.
 
 > **IG Post Comment (`@jbdonperfumes_`):** `1,000+ perfume lovers served deserves luxury-grade ad visuals instead of plain white notes! Just dropped a glossy Ember Sale poster for @jbdonperfumes_ in your WhatsApp/DM ✨🧴🔥`
-
 ---
 
 ## 20. TM VOGUE LINGERIE (`@tm_voguelingerie`)
@@ -621,10 +590,8 @@ Redesign this uploaded vertical 4:5 boutique fashion & loungewear advertisement 
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0803 046 1897`) — Send WITH the image attached:**
-> Assalamu alaikum / Good day Sis Nusirat & TM Lingerie Closet team! 🙏
+> Sis Nusirat, put together a modest boutique flyer for TM Vogue's 10% Off Takeover Sale in Ibadan — post it to your page free.
 >
-> Saw your **Takeover Sale (10% Off + Free Gift)** IG ad running from **New Garage, Ibadan (`BCTees Plaza`)** — noticed how classy and respectful your brand presence is, so I designed a **100% modest-friendly luxury boutique sale poster** showcasing your **UK Bras, Shapewear, Satin Pyjamas & Family Underwear** (`0803 046 1897` + `@tm_voguelingerie` baked cleanly in). Feel free to post & boost it completely free!
->
-> I design high-converting boutique & fashion ad posters across Nigeria. Want me to build 5 matching modest-luxury posters for your **Pyjama Gift Sets**, **Shapewear Combos**, and **UK Bra Arrivals**?
+> Would you like 5 matching modest-luxury visuals for your UK bras, shapewear & satin pyjamas? Let me know and I'll share my rates.
 
 > **IG Post Comment (`@tm_voguelingerie`):** `Classy, modest & luxury-grade for your 10% Off Takeover Sale! Just dropped a bespoke boutique ad poster for @tm_voguelingerie in your WhatsApp/DM 🌸🛍️✨`

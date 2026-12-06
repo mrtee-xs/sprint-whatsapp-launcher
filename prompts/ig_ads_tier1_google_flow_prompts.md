@@ -74,14 +74,11 @@ Redesign this uploaded vertical 4:5 luxury minimalist skincare advertisement whi
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0906 048 6962`) — Send WITH the image attached:**
-> Hi Niu Skin Cosmetics team! Please kindly forward this to the creative / brand manager 🙏
+> Hello Niu Skin, saw your 20% Off IG ad running so I created this clean upgrade for your Rich Glow Body Oil — test it in your ads for free.
 >
-> Spotted your 20% Off IG ad carousel and noticed the sleek gold bottle design already has luxury potential — so I recreated a clean Fenty-Skin-style campaign poster for your **Rich Glow Body Oil** (with your exact `0906 048 6962` WhatsApp & Linktree baked in). Feel free to run this in your active IG ads completely free!
->
-> I design high-converting beauty & skincare ad creatives for top Nigerian brands. Want me to adapt this clean campaign style for your **Platinum White Body Lotions** and **SPF 50 Sunscreen** carousel next?
+> Want matching ad flyers for your Platinum White Lotions & SPF 50? Say yes and I'll send my quick bundle rates.
 
 > **IG Post Comment (`@niu_skin_cosmetics`):** `Love your Rich Glow Body Oil & SPF 50 bottles! Just dropped a super clean luxury campaign ad poster for @niu_skin_cosmetics in your WhatsApp/DM ✨🧴🔥`
-
 ---
 
 ## 2. NUBAN BEAUTY (`@nubanbeauty`)
@@ -123,14 +120,11 @@ Redesign this uploaded vertical 4:5 high-fashion beauty campaign poster while st
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0906 491 8082`) — Send WITH the image attached:**
-> Hi Nuban Beauty team! Please kindly forward this to the marketing / creative director 🙏
+> Hi Nuban Beauty, turned your Éclat Veil SPF 30 shot into a finished campaign ad poster ready for IG paid ads — use it at zero cost.
 >
-> Your studio packshots for **Éclat Veil SPF 30** and **...In My Skin** already look international-grade — I noticed your feed shares clean product shots without ad copy framing, so I turned **Éclat Veil** into a finished Fenty/NARS-style campaign ad poster ready for Instagram paid ads (with `0906 491 8082` & `www.nubanbeauty.com` baked in). Feel free to use it completely free!
->
-> Want me to build a matching high-fashion ad poster series for **...In My Skin Concealer**, **Stellar Eyeliner**, and the **Brush Set** next?
+> Open to seeing my bundle rates for a matching ad series covering your Concealer, Eyeliner & Brush Set?
 
 > **IG Post Comment (`@nubanbeauty`):** `Éclat Veil SPF 30 already looks Fenty-level — just dropped a high-fashion campaign ad poster version for @nubanbeauty in your WhatsApp/DM ❤️✨🔥`
-
 ---
 
 ## 3. MAYSCHILLS (`@mayschills`)
@@ -177,14 +171,11 @@ Redesign this uploaded vertical 4:5 symmetrical five-bottle beverage campaign po
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0803 681 5517`) — Send WITH the image attached:**
-> Hi Mary / Mayschills team! Please kindly forward this to Mary if this is the order desk 🙏
+> Hey Mary, spotted your ₦54K/₦75K Detox IG ad and crafted this ultra-clean campaign flyer with your exact 5 bottles — test it in your ads free.
 >
-> Saw your **₦54,000 Smoothie Detox** & **₦75,000 Juice Detox** IG ad running and noticed your colorful bottles already look irresistible — so I designed this ultra-clean luxury campaign poster showcasing your exact **09 Adam's Apple**, **02 Beets By May**, **05 Mean Green**, **04 Island Dream**, and **J6 Hardcore** lineup (with `0803 681 5517` & `mainstack.me/mayschills` baked in). Feel free to test it in your next IG ad completely free!
->
-> I design high-converting food & beverage ad visuals for top Lagos brands. Want me to create clean matching ad posters for your **Salad/Parfait** and **Abuja** branch promos too?
+> Interested in my quick bundle pricing for matching Salad, Parfait & Abuja branch ad flyers?
 
 > **IG Post Comment (`@mayschills`):** `Mayschills bottles deserve Erewhon-level ad visuals! Just sent a super clean ₦54K/₦75K Detox campaign poster to your WhatsApp/DM 🥬🍍🔥`
-
 ---
 
 ## 4. JUST PEPPERSOUP KITCHEN (`@justpeppersoup__kitchen`)
@@ -227,14 +218,11 @@ Redesign this uploaded vertical 4:5 top-down culinary advertisement while strict
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0905 336 8902`) — Send WITH the image attached:**
-> Hi Just Peppersoup Kitchen team! Please kindly forward this to the founder / marketing lead 🙏
+> Good day Just Peppersoup Kitchen, saw your ₦170K–₦500K Christmas Menu ad and built a steaming peppersoup hero flyer to stop the scroll — run it as Slide 1 for free.
 >
-> Saw your **Christmas Menu Packages (`₦170K–₦500K`)** IG ad running — your package value is incredible, so I designed an appetite-first hero poster putting **steaming Goat Meat Peppersoup** front and center to stop the scroll before people read the full price list (with `@justpeppersoup__kitchen` and `0905 336 8902` baked right in). Feel free to run it as Slide 1 of your Christmas ad carousel completely free!
->
-> I build high-converting festive visuals for top Lagos kitchens. Want me to design matching food-hero posters for your **Owambe Special (₦500K)** and **Smoky Jollof Trays** next?
+> Want matching food-hero ad creatives for your Owambe Special & Jollof trays? Should I send my rates?
 
 > **IG Post Comment (`@justpeppersoup__kitchen`):** `Steaming peppersoup needs to be Slide 1 of that Christmas ad! Just dropped a fire Christmas Feast poster for @justpeppersoup__kitchen in your WhatsApp/DM 🍲🔥🎄`
-
 ---
 
 ## 5. KIRE CONCIERGE (`@kire_concierge`)
@@ -281,14 +269,11 @@ Redesign this uploaded vertical 4:5 ultra-luxury holiday campaign poster while s
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0816 072 9481`) — Send WITH the image attached:**
-> Hi Kire Concierge team! Please kindly forward this to the founder / Root Theory gifting lead 🙏
+> Kire Concierge, built a bespoke Root Theory hamper ad poster for your ₦270K–₦550K Christmas collection — post or boost it free.
 >
-> Saw your **₦270K–₦550K Christmas Hampers** ad running on Instagram — at that luxury price point, your visuals should feel as opulent as Harrods. So I designed this bespoke **Root Theory × Kire Concierge** campaign poster showcasing an actual curated luxury hamper instead of tiny price text boxes!
->
-> *(Note: I placed your profile WhatsApp `0816 072 9481` on the footer — want me to swap in `0816 073 8224` or add the full 4-tier breakdown as Slide 2 of a clean carousel for free?)* Feel free to post this right away!
+> I put your bio number on it, want a free swap to 0816 073 8224 or a matching Slide 2 pricing breakdown?
 
 > **IG Post Comment (`@kire_concierge`):** `₦550K Executive Hampers deserve Harrods-grade visuals! Just sent a bespoke Root Theory × Kire luxury Christmas hamper ad poster to your WhatsApp/DM 🎁🎄✨`
-
 ---
 
 ## 6. BISI'S KITCHEN (`@bisiskitchen` & `@bisiskitchen_express`)
@@ -327,14 +312,11 @@ Redesign this uploaded vertical 4:5 energetic Nigerian food-brand poster while s
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp via `@bisiskitchen` IG WhatsApp Button (`https://www.instagram.com/bisiskitchen/`) — Send WITH the image attached:**
-> Hi Bisi's Kitchen team! Please kindly forward this to CEO Bisi / the marketing lead 🙏
+> Bisi's Kitchen, swapped that red sticker on your ₦150K Food Combo for a crisp black-and-gold Christmas campaign flyer — run it free.
 >
-> Saw your **₦150K Food Combo** ad running on IG — your combos look super loaded across Lagos, Abuja & Calgary! So I swapped that red price sticker for a full editorial **₦150,000 Christmas Food Combo** ad poster matching your exact black-and-gold apron branding (`bisiskitchen.bumpa.shop` + `@bisiskitchen`). Feel free to run it in your ads completely free!
->
-> **Want me to drop your direct WhatsApp number onto the bottom bar for free?** I also design 48-hour festive ad packs (5 or 10 posters like this for your `₦60K`, `₦80K`, and `₦280K` menus) — should I send my quick rates?
+> Want me to drop your direct WhatsApp number onto the bottom bar at no cost, or share pricing for your ₦60K–₦280K menu pack?
 
 > **IG Post Comment (`@bisiskitchen`):** `Your ₦150K Food Combo deserves way better than a red starburst sticker! Just dropped a custom Christmas Combo ad poster in your WhatsApp/DM 🔥🍛🎄`
-
 ---
 
 ## 7. D-WINE BOSS (`@dwineboss10`)
@@ -380,14 +362,11 @@ Redesign this uploaded vertical 4:5 luxury spirits campaign poster while strictl
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0806 270 8158`) — Send WITH the image attached:**
-> Hi D-Wine Boss team! Please kindly forward this to the boss / sales lead 🙏
+> D-Wine Boss, turned your Oke-Arin wholesale bottles into an obsidian-and-gold December spirits ad poster — drop it on your page free.
 >
-> Saw your Instagram ad running for Detty December liquor orders at **Oke-Arin Marina** — instead of raw carton photos with red text across the bottles, I designed this sleek obsidian-and-gold **Wholesale & Retail Spirits** campaign poster for **D-Wine Boss** (`0806 270 8158` & `www.dwineboss.com.ng` baked right in). Feel free to run it in your ads completely free!
->
-> I design luxury ad posters for high-volume Lagos hospitality & drinks brands. Want me to build a matching 5-poster December pack for your **Jameson**, **Blue Label**, and **Moët/Champagne** cartons next?
+> Want 5 more dark-luxury visuals for your Jameson, Blue Label & Moët cartons? Say yes and I'll send package rates.
 
 > **IG Post Comment (`@dwineboss10`):** `Oke-Arin's finest deserves luxury-house visuals for Detty December! Just sent a sleek obsidian & gold poster for @dwineboss10 to your WhatsApp/DM 🍾🥃🔥`
-
 ---
 
 ## 8. AJOKE GOLD JEWELRY (`@ajokegoldjewelrybackup`)
@@ -429,10 +408,8 @@ Redesign this uploaded vertical 4:5 haute-joaillerie studio campaign poster whil
 
 ### Outreach Message (WhatsApp + IG DM)
 > **WhatsApp (`0808 608 4383`) — Send WITH the image attached:**
-> Hi Madam Habibat / Ajoke Gold team! 🙏
+> Madam Habibat, styled a velvet Italian 18K & 24K gold campaign flyer for Ajoke Gold with your Free Lagos Delivery perk — yours free.
 >
-> Saw your **18K Italian Gold earrings** IG ad running today — pieces selling at that luxury value deserve Cartier-level framing instead of an upside-down desk tag! So I created this custom **Strictly New 18K & 24K Italian Gold** velvet campaign poster featuring sculpted Italian gold pieces, your Payment Plan + Free Lagos Delivery (5g+) perks, and `0808 608 4383` baked right in. Feel free to post & boost it completely free!
->
-> *(I put `@ajokegoldjewelrybackup` on the footer while your main page resolves — happy to swap handles anytime for free.)* Want me to create 5 matching velvet luxury posters for your **36.9g statement necklaces**, **bangles**, and **24K sets**?
+> Need 5 matching velvet posters for your 36.9g necklaces & bangles (or an instant @handle swap later)? I can send my rates.
 
 > **IG Post Comment (`@ajokegoldjewelrybackup`):** `Authentic 18K/24K Italian Gold deserves Cartier-level framing! Just sent a bespoke velvet campaign poster for Ajoke Gold to your WhatsApp/DM ✨💛🔥`
