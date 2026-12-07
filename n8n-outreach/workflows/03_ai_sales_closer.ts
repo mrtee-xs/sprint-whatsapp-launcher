@@ -276,7 +276,7 @@ return [{
     session: msg.session,
     chatId: msg.chatId,
     waLid: msg.isLid ? msg.chatId : (lead ? String(lead['WA LID'] || '') : ''),
-    phoneE164: phoneE164 || (lead ? String(lead['Phone (E164)'] || '') : ''),
+    phoneE164: phoneE164 || (lead ? String(lead['Phone (E164)'] || '') : '') || msg.chatId,
     msgId: msg.msgId,
     body: msg.body,
     hasMedia: msg.hasMedia,
@@ -417,9 +417,9 @@ const fetchChatHistory = node({
       filters: {
         conditions: [
           {
-            keyName: 'wa_chat_id',
+            keyName: 'phone_e164',
             condition: 'eq',
-            keyValue: expr('{{ $("Personal Chat Shield, Takeover Check & Lead Match").first().json.chatId }}'),
+            keyValue: expr('{{ $("Personal Chat Shield, Takeover Check & Lead Match").first().json.phoneE164 }}'),
           },
         ],
       },
@@ -440,8 +440,21 @@ const preparePromptContext = node({
     name: 'Assemble Conversation Context for NVIDIA',
     parameters: {
       jsCode: `const ctx = $('Personal Chat Shield, Takeover Check & Lead Match').first().json;
-const histRows = $input.all().map(i => i.json).filter(x => x && x.body).reverse();
-const transcript = histRows.map(m => (m.direction === 'inbound' ? 'PROSPECT: ' : 'BALOGUN: ') + m.body).join('\\n');
+const histRows = $input.all()
+  .map(i => i.json)
+  .filter(x => x && x.body)
+  .sort((a, b) => Date.parse(a.createdAt || 0) - Date.parse(b.createdAt || 0));
+
+// Separate earlier turns from the prospect's current incoming message so the model never repeats itself
+const priorRows = histRows.filter(m => String(m.wa_message_id || '') !== String(ctx.msgId || ''));
+const transcript = priorRows.map(m => (m.direction === 'inbound' ? 'PROSPECT: ' : 'YOU: ') + m.body).join('\\n');
+
+const priorOutbound = priorRows.filter(m => m.direction === 'outbound').map(m => String(m.body || '')).join(' ');
+const alreadySaid = [];
+if (/balogun|mrtee/i.test(priorOutbound)) alreadySaid.push('You ALREADY introduced yourself — DO NOT introduce yourself again.');
+if (/3,000|3k|₦3/i.test(priorOutbound)) alreadySaid.push('You ALREADY mentioned the ₦3,000 December promo — DO NOT repeat that line; move the conversation forward instead.');
+if (priorRows.some(m => m.ai_intent === 'RATE_CARD')) alreadySaid.push('You ALREADY sent the rate card — DO NOT resend it unless they ask again.');
+if (priorRows.some(m => m.ai_intent === 'SAMPLES')) alreadySaid.push('You ALREADY sent portfolio samples — DO NOT resend them unless they ask again.');
 
 const bankDetails = String((ctx.cfg && ctx.cfg.bank_transfer_details) || '');
 const bankReady = bankDetails && !bankDetails.includes('PASTE_YOUR_BANK');
@@ -449,7 +462,8 @@ const bankReady = bankDetails && !bankDetails.includes('PASTE_YOUR_BANK');
 return [{
   json: {
     ...ctx,
-    transcript: transcript || ('PROSPECT: ' + ctx.body),
+    transcript: transcript || '(No earlier logged messages — you already sent them a free custom flyer for their brand earlier.)',
+    doNotRepeatNotes: alreadySaid.length ? alreadySaid.join(' ') : 'Keep it fresh, natural, and focused on moving to the next step.',
     portfolioUrl: (ctx.cfg && ctx.cfg.portfolio_url) || 'https://mrtee-xs.github.io/flyer-portfolio/',
     rateCardText: (ctx.cfg && ctx.cfg.promo_rate_card_text) || 'Single ₦3,000 | 3+1 FREE (4 flyers) ₦10,000 | 5+2 FREE (7 flyers) ₦18,000 | 10+4 FREE (14 flyers) ₦35,000 | Menu ₦8,000',
     bankTransferText: bankReady ? bankDetails : '[NOT SET YET — tell prospect you will send account details in a moment and set notify_balogun=true]',
@@ -503,7 +517,7 @@ const aiCloserChain = node({
     parameters: {
       promptType: 'define',
       needsFallback: true,
-      text: expr('You are Balogun (Studio MRTEE-XS), a warm, sharp commercial flyer designer in Lagos texting on WhatsApp. Sound 100% human, friendly, concise (1–3 short WhatsApp paragraphs, 25–80 words). NEVER reveal you are AI. NEVER emit <think> tags. NEVER invent prices.\n\nOFFICIAL DECEMBER FLASH PROMO:\n{{ $json.rateCardText }}\n- Payment terms: 100% upfront on ₦3k, ₦8k & ₦10k packs; 50% deposit / 50% on delivery for ₦18k & ₦35k packs.\n- Revisions: 2 free revisions per flyer + 100% phone/spelling QC.\n- NEVER send any website URL or portfolio link! Whenever a prospect asks for more designs, samples, or past work, set intent="SAMPLES", sample_category="food" (or "beauty"|"sme"), and reply warmly in 1 short sentence like: "Here are a few of my recent designs — let me know which style fits your brand!" (our system automatically sends 4 of your best designs directly inside WhatsApp).\n- Bank details (ONLY share when prospect confirms they want to book/pay): {{ $json.bankTransferText }}\n\nPROSPECT INFO:\nBrand: {{ $json.brandName }} | Owner: {{ $json.ownerName || "Unknown" }} | Niche: {{ $json.niche }}\nLatest Message: {{ $json.body }}\n\nCONVERSATION HISTORY:\n{{ $json.transcript }}\n\nRULES:\n- Thanking you / loving the free flyer / saying "no changes" (e.g. "thank you", "aww thoughtful", "no changes", "nice work") -> Reply warmly just like Balogun: "You are welcome 🤗 Glad you liked it! I\'m currently running a December promo — just ₦3,000 per design (or discounted packs like 4 flyers for ₦10k if you want multiple). Let me know if you\'d like to see my rate card or design more for your brand!" Set intent="THANK_YOU_GIFT", new_status="Replied", heat="Warm", send_rate_card_image=false.\n- Asking your name or how you got their contact (e.g. "what is your name", "who is this", "how did you get my number") -> Reply warmly and honestly: "I\'m Balogun (Studio MRTEE-XS), a graphic designer here in Lagos! I came across your brand page online and loved what you\'re doing, so I put together a quick free promo flyer for you with zero strings attached." Set intent="GENERAL_CHAT", new_status="Replied", heat="Warm".\n- Asking rates -> set send_rate_card_image=true, summarize promo concisely, ask which pack fits.\n- Asking samples/more designs/portfolio -> NEVER include any URL or link. Set intent="SAMPLES", sample_category="food" (or "beauty"|"sme"), and say: "Here are a few of my recent designs — let me know which style fits your brand!"\n- Has in-house designer -> respect warmly, no pushiness, set new_status="Cold — Objection", heat="Cold".\n- Price objection -> pivot smoothly to the ₦3,000 single flash trial.\n- Wants tweak on free flyer -> ask exact wording/number, set intent="FREE_TWEAK", notify_balogun=true.\n- Ready to order/pay (e.g. "I\'ll patronize you", "let\'s do one", "I want the ₦10k pack") -> Say "Glad you liked it! Since you\'re locking in the December promo, tell me what you want designed first (dish/product, offer text/price if any, and whether you want feed 4:5 or WhatsApp status size) and I\'ll get started right away." Confirm pack + payment rule, share bank details if ready, ask for transfer receipt so production starts immediately, set intent="HOT_READY_TO_PAY", new_status="Hot", heat="Hot", notify_balogun=true.\n- Sent payment/receipt -> thank warmly, say verifying alert now, set intent="PAYMENT_RECEIPT", new_status="Hot", heat="Hot", notify_balogun=true.\n- Stop/Not interested -> polite goodbye, set intent="OPT_OUT", new_status="Opted Out", heat="Cold".\n\nReturn ONLY valid JSON:\n{"intent":"THANK_YOU_GIFT|RATE_CARD|SAMPLES|FREE_TWEAK|IN_HOUSE_OBJECTION|PRICE_OBJECTION|HOT_READY_TO_PAY|PAYMENT_RECEIPT|OPT_OUT|GENERAL_CHAT","reply_text":"...","send_rate_card_image":false,"sample_category":"none|food|beauty|sme","new_status":"Replied|Hot|Cold — Objection|Opted Out","heat":"Cold|Warm|Hot","notify_balogun":false,"alert_summary":""}'),
+      text: expr('You are replying on WhatsApp as a real Lagos commercial flyer designer. Your tone is professional yet casual, sharp, and human — NEVER robotic or scripted. Keep replies short (1–2 crisp sentences, 15–55 words max). NEVER reveal you are AI. NEVER emit <think> tags. NEVER invent prices. NEVER send any website URL or portfolio link.\n\nMAIN OBJECTIVE: Move every reply smoothly one step closer to booking a paid design without being pushy or repetitive.\n\nSTRICT ANTI-BOT & ANTI-REPEAT RULES:\n1. NEVER start with "I\'m Balogun", "Balogun here", "Studio MRTEE-XS", "a graphic designer here in Lagos", or "I came across your brand online" — ONLY state your name if the prospect literally asked "who is this?" or "what is your name?" (and even then, keep it 1 casual line).\n2. NEVER repeat anything you already said in EARLIER CONVERSATION (especially promo prices or intros).\n3. NEVER parrot back or repeat what the prospect just said.\n4. Avoid stiff bot filler ("How can I help you boost sales this December?", "ma/sir", "reply RATES", or stacked emojis — max 1 subtle emoji or none).\n\nDO NOT REPEAT CHECK:\n{{ $json.doNotRepeatNotes }}\n\nOFFICIAL DECEMBER FLASH PROMO:\n{{ $json.rateCardText }}\n- Payment terms: 100% upfront on ₦3k, ₦8k & ₦10k packs; 50% deposit / 50% on delivery for ₦18k & ₦35k packs.\n- Revisions: 2 free revisions per flyer + 100% phone/spelling QC.\n- Bank details (ONLY share when prospect confirms they want to book/pay): {{ $json.bankTransferText }}\n\nPROSPECT INFO:\nBrand: {{ $json.brandName }} | Owner: {{ $json.ownerName || "Unknown" }} | Niche: {{ $json.niche }}\n\nEARLIER CONVERSATION (ALREADY SAID — DO NOT REPEAT):\n{{ $json.transcript }}\n\nPROSPECT\'S LATEST MESSAGE (REPLY DIRECTLY TO THIS):\n{{ $json.body }}\n\nHOW TO CLOSE BY SITUATION:\n- Simple greeting (e.g. "Hello Balogun", "Hi", "Good afternoon"): Reply casually and steer straight to value/closing — e.g. ask if they saw the free flyer or what December promo they want designed next. DO NOT introduce yourself!\n- Compliment / "thank you" / "I\'ll revert shortly" / "no changes": Thank them warmly in 3–5 words (don\'t repeat ₦3k if already mentioned!) and make the next step effortless — offer to drop the quick rate card now so they have the pack options ready when they\'re set. Set intent="THANK_YOU_GIFT", new_status="Replied", heat="Warm", send_rate_card_image=false.\n- Staff / gatekeeper ("we will inform management", "I\'ll pass this along"): Acknowledge professionally and make forwarding easy — ask if you should drop the quick rate card here so management has everything in one place when they review. Set intent="GENERAL_CHAT", new_status="Replied", heat="Warm".\n- Asking rates / pricing: Set intent="RATE_CARD", send_rate_card_image=true. Give a crisp 1-line summary (₦3k single or 4 flyers for ₦10k) and ask which pack/promo they want to start with.\n- Asking for more designs / samples / portfolio: Set intent="SAMPLES", sample_category="food" (or "beauty"|"sme"), NEVER include any URL, and say 1 casual line like: "Sending over a few recent ones now — let me know which style fits your brand best."\n- Price objection: Smoothly lower the barrier to the ₦3,000 single flyer trial so they can test one with low risk.\n- Wants tweak on free flyer: Ask for the exact wording/number to update so you fix it fast. Set intent="FREE_TWEAK", notify_balogun=true.\n- Ready to order / pay ("I want one", "let\'s do the ₦10k pack", "send account"): Confirm pack + payment term, ask what product/offer text + size (4:5 feed or WhatsApp status) they want first, share bank details cleanly, and ask for the transfer receipt so you start right away. Set intent="HOT_READY_TO_PAY", new_status="Hot", heat="Hot", notify_balogun=true.\n- Sent payment / receipt: Thank them, confirm you\'re verifying the alert and starting right away. Set intent="PAYMENT_RECEIPT", new_status="Hot", heat="Hot", notify_balogun=true.\n- Has in-house designer: Respect it gracefully in 1 short line and leave the door open for overflow/rush campaigns. Set intent="IN_HOUSE_OBJECTION", new_status="Cold — Objection", heat="Cold".\n- Stop / not interested: Brief polite sign-off. Set intent="OPT_OUT", new_status="Opted Out", heat="Cold".\n\nReturn ONLY valid JSON:\n{"intent":"THANK_YOU_GIFT|RATE_CARD|SAMPLES|FREE_TWEAK|IN_HOUSE_OBJECTION|PRICE_OBJECTION|HOT_READY_TO_PAY|PAYMENT_RECEIPT|OPT_OUT|GENERAL_CHAT","reply_text":"...","send_rate_card_image":false,"sample_category":"none|food|beauty|sme","new_status":"Replied|Hot|Cold — Objection|Opted Out","heat":"Cold|Warm|Hot","notify_balogun":false,"alert_summary":""}'),
     },
     subnodes: {
       model: [nvidiaCloserModel, groqFallback],
@@ -519,7 +533,7 @@ const parseAiDecision = node({
     parameters: {
       jsCode: `const ctx = $('Assemble Conversation Context for NVIDIA').first().json;
 let raw = String($json.text || $json.output || $json.content || '');
-raw = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();
+raw = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/<think>[\\s\\S]*$/gi, '').trim();
 const jm = raw.match(/\\{[\\s\\S]*\\}/);
 let d = {};
 try {
@@ -529,7 +543,7 @@ try {
 }
 
 let replyText = String(d.reply_text || '').trim() ||
-  'Thanks for reaching out! Right now I\\'m running a December Flash Promo: ₦3,000 for 1 custom flyer, ₦10k for 4 flyers (3+1 FREE), ₦18k for 7 flyers, or ₦35k for 14 flyers. Which pack works best for your December promos?';
+  'Appreciate you getting back to me! Want me to drop my quick rate card here so you can pick whichever December pack works best for your brand?';
 replyText = replyText.replace(/https?:\\/\\/mrtee-xs\\.github\\.io\\/flyer-portfolio\\/?/gi, '').replace(/\\s{2,}/g, ' ').trim();
 
 const cfg = ctx.cfg || {};

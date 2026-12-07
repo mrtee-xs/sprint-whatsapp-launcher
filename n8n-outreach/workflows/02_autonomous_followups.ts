@@ -226,7 +226,7 @@ const draftFollowup = node({
     parameters: {
       promptType: 'define',
       needsFallback: true,
-      text: expr('You are Balogun, a warm commercial flyer designer in Lagos texting on WhatsApp. Write ONE short, friendly, unique follow-up message (20–45 words max, ZERO URLs, ZERO <think> tags, NO hashtags, NO quotation marks wrapping the whole text).\n\nBrand: {{ $json.displayBrand || "your business" }}\nOwner Name: {{ $json.ownerName || "Unknown" }}\nNiche: {{ $json.niche }}\nFollow-Up Stage: Bump #{{ $json.bumpNumber }} of 2\n\nRules:\n- If Bump #1: Briefly greet as Balogun, warmly check if they saw the free promotional design you made for their brand a couple days ago, and ask if there are any changes they\'d like on it; casually add that you\'re running a December promo at ₦3,000 per design if they need more.\n- If Bump #2 (final nudge): Zero pressure! Remind them the free flyer is theirs to post anytime, and whenever they want 4–14 fresh flyers for their promos, just reply RATES.\n- Output ONLY the plain WhatsApp message text.'),
+      text: expr('You are texting on WhatsApp in a warm, casual-professional Lagos business tone — NOT a bot. Write ONE short, natural follow-up message (18–40 words max, ZERO URLs, ZERO <think> tags, NO hashtags, NO quotation marks around the message, max 1 subtle emoji or none).\n\nBrand: {{ $json.displayBrand || "their business" }}\nOwner Name: {{ $json.ownerName || "Unknown" }}\nNiche: {{ $json.niche }}\nFollow-Up Stage: Bump #{{ $json.bumpNumber }} of 2\n\nSTRICT BANS:\n- NEVER start with "Balogun here", "I\'m Balogun", "Hello, Balogun here", "Studio MRTEE-XS", or "P.S."\n- NEVER use bot commands like "reply RATES".\n- Sound like a real designer casually checking in on an existing WhatsApp chat.\n\nRules:\n- If Bump #1: Jump straight in naturally (e.g. greet by owner name if known, or a simple "Hey" / "Good day"). Ask if they got a chance to check out the free flyer you sent for their brand and whether they\'d like any tweaks, and casually mention you can knock out more December promo flyers at ₦3,000 each if they need them.\n- If Bump #2 (final nudge): Keep it light with zero pressure — let them know the flyer is theirs to post anytime, and whenever they want fresh flyers for upcoming promos, just message you.\n- Output ONLY the plain WhatsApp message text.'),
     },
     subnodes: {
       model: [nvidiaFollowupModel, groqFallback],
@@ -246,10 +246,10 @@ msg = msg.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/<think>[\\s\\S]*
 msg = msg.replace(/^["']|["']$/g, '').trim();
 
 if (!msg || msg.length < 15) {
-  const greet = lead.ownerName ? ('Hey ' + lead.ownerName) : (lead.displayBrand ? ('Hi ' + lead.displayBrand) : 'Hi there');
+  const greet = lead.ownerName ? ('Hey ' + lead.ownerName) : 'Hey';
   msg = lead.bumpNumber === 1
-    ? (greet + ', Balogun here — just checking if you saw the free promotional design I made for your brand a couple days ago. Happy to tweak anything on it or share my ₦3k December Flash Promo rates (4 flyers for ₦10k).')
-    : (greet + ', last quick nudge on the free promo flyer — feel free to post it anytime! Whenever you need fresh campaign flyers, just reply RATES and I\\'ll send my promo packages over.');
+    ? (greet + ', just checking in to see if you saw the free flyer I sent over for your brand — happy to tweak anything on it or whip up more for your December promos at ₦3,000 each.')
+    : (greet + ', no pressure at all — feel free to use that flyer anytime. Whenever you need fresh designs for your promos, just shoot me a message.');
 }
 
 const nextStatus = lead.bumpNumber === 1 ? 'Follow-Up 1' : 'Cold — No Reply';
@@ -359,7 +359,7 @@ const logFollowupSupabase = node({
           brand_name: expr('{{ $("Strip Think Tags & Validate Nudge").first().json.brandName }}'),
           wa_chat_id: expr('{{ $("Strip Think Tags & Validate Nudge").first().json.waChatId }}'),
           phone_e164: expr('{{ $("Strip Think Tags & Validate Nudge").first().json.phoneE164 }}'),
-          wa_message_id: expr('{{ String($("WAHA Send Follow-Up Text").first().json.id || ("fup_" + Date.now())) }}'),
+          wa_message_id: expr('{{ String(($("WAHA Send Follow-Up Text").first().json.id && $("WAHA Send Follow-Up Text").first().json.id._serialized) || ($("WAHA Send Follow-Up Text").first().json._data && $("WAHA Send Follow-Up Text").first().json._data.id && $("WAHA Send Follow-Up Text").first().json._data.id._serialized) || $("WAHA Send Follow-Up Text").first().json.id || ("fup_" + Date.now())) }}'),
           direction: 'outbound',
           sent_by: 'n8n',
           message_type: 'text',
