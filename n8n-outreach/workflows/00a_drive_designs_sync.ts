@@ -45,6 +45,7 @@ const readQueue = node({
   version: 4.7,
   config: {
     name: 'Read Outreach Queue',
+    executeOnce: true,
     credentials: {
       googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
     },

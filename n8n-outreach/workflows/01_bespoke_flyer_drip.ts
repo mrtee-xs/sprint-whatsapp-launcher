@@ -1,7 +1,8 @@
 import { workflow, node, trigger, ifElse, expr } from '@n8n/workflow-sdk';
 
 const SHEET_ID = '10O7jmPjgbZur0f98YQibM2brnZxB0ncgjz0KvHRigMs';
-const SUPABASE_URL = 'https://xsiitikrcckzivadvact.supabase.co';
+const SESSIONS_TABLE_ID = 'y5cSE1KH1N4t0LYc';
+const MESSAGES_TABLE_ID = 'NT1HKMWhMlNUwJK5';
 
 const dripSchedule = trigger({
   type: 'n8n-nodes-base.scheduleTrigger',
@@ -35,19 +36,24 @@ const readConfig = node({
 });
 
 const getActiveSessions = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
-    name: 'Get Active WAHA Sessions (Supabase)',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
+    name: 'Get Active WAHA Sessions (Data Table)',
+    executeOnce: true,
     parameters: {
-      method: 'GET',
-      url: SUPABASE_URL + '/rest/v1/design_waha_sessions?is_active=eq.true&order=sends_today.asc',
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      options: { timeout: 15000 },
+      resource: 'row',
+      operation: 'get',
+      dataTableId: { __rl: true, mode: 'id', value: SESSIONS_TABLE_ID },
+      filters: {
+        conditions: [
+          { keyName: 'is_active', condition: 'isTrue' },
+        ],
+      },
+      returnAll: true,
+      orderBy: true,
+      orderByColumn: 'sends_today',
+      orderByDirection: 'ASC',
     },
   },
 });
@@ -57,6 +63,7 @@ const readOutreachQueue = node({
   version: 4.7,
   config: {
     name: 'Read Outreach Queue',
+    executeOnce: true,
     credentials: {
       googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
     },
@@ -87,7 +94,7 @@ if (String(cfg.automation_paused || 'TRUE').toUpperCase() !== 'FALSE') {
   return [{ json: { proceed: false, reason: 'automation_paused is TRUE in Bot Config' } }];
 }
 
-const sessions = $('Get Active WAHA Sessions (Supabase)').all().map(i => i.json);
+const sessions = $('Get Active WAHA Sessions (Data Table)').all().map(i => i.json);
 const nowMs = Date.now();
 const targetCap = parseInt(cfg.daily_outreach_target || '30', 10);
 
@@ -464,47 +471,78 @@ const stopTyping = node({
 });
 
 const logOutboundSupabase = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
-    name: 'Log Outbound Message (Supabase)',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
+    name: 'Log Outbound Message (Data Table)',
     parameters: {
-      method: 'POST',
-      url: SUPABASE_URL + '/rest/v1/design_messages',
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      sendHeaders: true,
-      headerParameters: {
-        parameters: [{ name: 'Prefer', value: 'resolution=ignore-duplicates' }],
+      resource: 'row',
+      operation: 'insert',
+      dataTableId: { __rl: true, mode: 'id', value: MESSAGES_TABLE_ID },
+      columns: {
+        mappingMode: 'defineBelow',
+        value: {
+          lead_num: expr('{{ String($("Evaluate Prior Chat History").first().json.leadNum) }}'),
+          brand_name: expr('{{ $("Evaluate Prior Chat History").first().json.brandName }}'),
+          wa_chat_id: expr('{{ $("Evaluate Prior Chat History").first().json.waChatId }}'),
+          phone_e164: expr('{{ $("Evaluate Prior Chat History").first().json.phoneE164 }}'),
+          wa_message_id: expr('{{ String($("WAHA Send Custom Flyer + Caption").first().json.id || ("out_" + Date.now())) }}'),
+          direction: 'outbound',
+          sent_by: 'n8n',
+          message_type: 'image',
+          body: expr('{{ $("Evaluate Prior Chat History").first().json.caption }}'),
+          media_file_id: expr('{{ $("Evaluate Prior Chat History").first().json.driveFileId }}'),
+          ai_intent: 'COLD_BESPOKE_FLYER',
+        },
+        schema: [
+          { id: 'lead_num', displayName: 'lead_num', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'brand_name', displayName: 'brand_name', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_chat_id', displayName: 'wa_chat_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'phone_e164', displayName: 'phone_e164', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_message_id', displayName: 'wa_message_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'direction', displayName: 'direction', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'sent_by', displayName: 'sent_by', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'message_type', displayName: 'message_type', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'body', displayName: 'body', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'media_file_id', displayName: 'media_file_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'ai_intent', displayName: 'ai_intent', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
       },
-      sendBody: true,
-      specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ lead_num: Number($("Evaluate Prior Chat History").first().json.leadNum), brand_name: $("Evaluate Prior Chat History").first().json.brandName, wa_chat_id: $("Evaluate Prior Chat History").first().json.waChatId, phone_e164: $("Evaluate Prior Chat History").first().json.phoneE164, wa_message_id: String($("WAHA Send Custom Flyer + Caption").first().json.id || ("out_" + Date.now())), direction: "outbound", sent_by: "n8n", message_type: "image", body: $("Evaluate Prior Chat History").first().json.caption, media_file_id: $("Evaluate Prior Chat History").first().json.driveFileId, ai_intent: "COLD_BESPOKE_FLYER" }) }}'),
-      options: { timeout: 15000 },
     },
   },
 });
 
 const incrementSessionQuota = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
     name: 'Increment WAHA Session Quota',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
     parameters: {
-      method: 'PATCH',
-      url: expr(SUPABASE_URL + '/rest/v1/design_waha_sessions?session_name=eq.{{ $("Evaluate Prior Chat History").first().json.sessionName }}'),
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      sendBody: true,
-      specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ sends_today: Number($("Evaluate Prior Chat History").first().json.sendsToday || 0) + 1, consecutive_errors: 0, last_outbound_at: new Date().toISOString(), updated_at: new Date().toISOString() }) }}'),
-      options: { timeout: 15000 },
+      resource: 'row',
+      operation: 'update',
+      dataTableId: { __rl: true, mode: 'id', value: SESSIONS_TABLE_ID },
+      filters: {
+        conditions: [
+          {
+            keyName: 'session_name',
+            condition: 'eq',
+            keyValue: expr('{{ $("Evaluate Prior Chat History").first().json.sessionName }}'),
+          },
+        ],
+      },
+      columns: {
+        mappingMode: 'defineBelow',
+        value: {
+          sends_today: expr('{{ Number($("Evaluate Prior Chat History").first().json.sendsToday || 0) + 1 }}'),
+          consecutive_errors: 0,
+          last_outbound_at: expr('{{ new Date().toISOString() }}'),
+        },
+        schema: [
+          { id: 'sends_today', displayName: 'sends_today', required: false, defaultMatch: false, display: true, type: 'number', canBeUsedToMatch: false },
+          { id: 'consecutive_errors', displayName: 'consecutive_errors', required: false, defaultMatch: false, display: true, type: 'number', canBeUsedToMatch: false },
+          { id: 'last_outbound_at', displayName: 'last_outbound_at', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
+      },
     },
   },
 });

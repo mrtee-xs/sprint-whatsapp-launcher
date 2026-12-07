@@ -1,7 +1,8 @@
 import { workflow, node, trigger, ifElse, languageModel, expr } from '@n8n/workflow-sdk';
 
 const SHEET_ID = '10O7jmPjgbZur0f98YQibM2brnZxB0ncgjz0KvHRigMs';
-const SUPABASE_URL = 'https://xsiitikrcckzivadvact.supabase.co';
+const SESSIONS_TABLE_ID = 'y5cSE1KH1N4t0LYc';
+const MESSAGES_TABLE_ID = 'NT1HKMWhMlNUwJK5';
 
 const hourlySchedule = trigger({
   type: 'n8n-nodes-base.scheduleTrigger',
@@ -35,19 +36,21 @@ const readConfig = node({
 });
 
 const getActiveSessions = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
-    name: 'Get WAHA Sessions (Supabase)',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
+    name: 'Get WAHA Sessions (Data Table)',
+    executeOnce: true,
     parameters: {
-      method: 'GET',
-      url: SUPABASE_URL + '/rest/v1/design_waha_sessions?is_active=eq.true',
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      options: { timeout: 15000 },
+      resource: 'row',
+      operation: 'get',
+      dataTableId: { __rl: true, mode: 'id', value: SESSIONS_TABLE_ID },
+      filters: {
+        conditions: [
+          { keyName: 'is_active', condition: 'isTrue' },
+        ],
+      },
+      returnAll: true,
     },
   },
 });
@@ -57,6 +60,7 @@ const readQueue = node({
   version: 4.7,
   config: {
     name: 'Read Outreach Queue',
+    executeOnce: true,
     credentials: {
       googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
     },
@@ -87,7 +91,7 @@ if (String(cfg.automation_paused || 'TRUE').toUpperCase() !== 'FALSE') {
   return [{ json: { proceed: false, reason: 'automation_paused is TRUE' } }];
 }
 
-const sessions = $('Get WAHA Sessions (Supabase)').all().map(i => i.json);
+const sessions = $('Get WAHA Sessions (Data Table)').all().map(i => i.json);
 const sessionByName = {};
 for (const s of sessions) {
   if (s.session_name) sessionByName[s.session_name] = s;
@@ -120,7 +124,7 @@ for (const r of queue) {
     if (!Number.isNaN(nMs) && nMs > nowMs) continue;
   }
 
-  const sessName = String(r['Assigned Session'] || cfg.waha_session || 'default').trim();
+  const sessName = String(r['Assigned Session'] || cfg.waha_session || 'design').trim();
   const sess = sessionByName[sessName];
   if (!sess || Number(sess.followups_today || 0) >= Math.min(Number(sess.followup_limit_today || 25), maxFollowups)) {
     continue;
@@ -338,47 +342,76 @@ const stopTyping = node({
 });
 
 const logFollowupSupabase = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
-    name: 'Log Follow-Up Message (Supabase)',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
+    name: 'Log Follow-Up Message (Data Table)',
     parameters: {
-      method: 'POST',
-      url: SUPABASE_URL + '/rest/v1/design_messages',
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      sendHeaders: true,
-      headerParameters: {
-        parameters: [{ name: 'Prefer', value: 'resolution=ignore-duplicates' }],
+      resource: 'row',
+      operation: 'insert',
+      dataTableId: { __rl: true, mode: 'id', value: MESSAGES_TABLE_ID },
+      columns: {
+        mappingMode: 'defineBelow',
+        value: {
+          lead_num: expr('{{ String($("Strip Think Tags & Validate Nudge").first().json.leadNum) }}'),
+          brand_name: expr('{{ $("Strip Think Tags & Validate Nudge").first().json.brandName }}'),
+          wa_chat_id: expr('{{ $("Strip Think Tags & Validate Nudge").first().json.waChatId }}'),
+          phone_e164: expr('{{ $("Strip Think Tags & Validate Nudge").first().json.phoneE164 }}'),
+          wa_message_id: expr('{{ String($("WAHA Send Follow-Up Text").first().json.id || ("fup_" + Date.now())) }}'),
+          direction: 'outbound',
+          sent_by: 'n8n',
+          message_type: 'text',
+          body: expr('{{ $("Strip Think Tags & Validate Nudge").first().json.messageText }}'),
+          media_file_id: '',
+          ai_intent: expr('{{ "FOLLOW_UP_" + $("Strip Think Tags & Validate Nudge").first().json.bumpNumber }}'),
+        },
+        schema: [
+          { id: 'lead_num', displayName: 'lead_num', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'brand_name', displayName: 'brand_name', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_chat_id', displayName: 'wa_chat_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'phone_e164', displayName: 'phone_e164', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_message_id', displayName: 'wa_message_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'direction', displayName: 'direction', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'sent_by', displayName: 'sent_by', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'message_type', displayName: 'message_type', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'body', displayName: 'body', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'media_file_id', displayName: 'media_file_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'ai_intent', displayName: 'ai_intent', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
       },
-      sendBody: true,
-      specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ lead_num: Number($("Strip Think Tags & Validate Nudge").first().json.leadNum), brand_name: $("Strip Think Tags & Validate Nudge").first().json.brandName, wa_chat_id: $("Strip Think Tags & Validate Nudge").first().json.waChatId, phone_e164: $("Strip Think Tags & Validate Nudge").first().json.phoneE164, wa_message_id: String($("WAHA Send Follow-Up Text").first().json.id || ("fup_" + Date.now())), direction: "outbound", sent_by: "n8n", message_type: "text", body: $("Strip Think Tags & Validate Nudge").first().json.messageText, ai_intent: "FOLLOW_UP_" + $("Strip Think Tags & Validate Nudge").first().json.bumpNumber }) }}'),
-      options: { timeout: 15000 },
     },
   },
 });
 
 const incrementFollowupQuota = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
     name: 'Increment Follow-Up Quota',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
     parameters: {
-      method: 'PATCH',
-      url: expr(SUPABASE_URL + '/rest/v1/design_waha_sessions?session_name=eq.{{ $("Strip Think Tags & Validate Nudge").first().json.sessionName }}'),
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      sendBody: true,
-      specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ followups_today: Number($("Strip Think Tags & Validate Nudge").first().json.followupsToday || 0) + 1, last_outbound_at: new Date().toISOString(), updated_at: new Date().toISOString() }) }}'),
-      options: { timeout: 15000 },
+      resource: 'row',
+      operation: 'update',
+      dataTableId: { __rl: true, mode: 'id', value: SESSIONS_TABLE_ID },
+      filters: {
+        conditions: [
+          {
+            keyName: 'session_name',
+            condition: 'eq',
+            keyValue: expr('{{ $("Strip Think Tags & Validate Nudge").first().json.sessionName }}'),
+          },
+        ],
+      },
+      columns: {
+        mappingMode: 'defineBelow',
+        value: {
+          followups_today: expr('{{ Number($("Strip Think Tags & Validate Nudge").first().json.followupsToday || 0) + 1 }}'),
+          last_outbound_at: expr('{{ new Date().toISOString() }}'),
+        },
+        schema: [
+          { id: 'followups_today', displayName: 'followups_today', required: false, defaultMatch: false, display: true, type: 'number', canBeUsedToMatch: false },
+          { id: 'last_outbound_at', displayName: 'last_outbound_at', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
+      },
     },
   },
 });

@@ -38,6 +38,7 @@ const readExistingQueue = node({
   version: 4.7,
   config: {
     name: 'Read Existing Outreach Queue',
+    executeOnce: true,
     credentials: {
       googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
     },
@@ -111,7 +112,7 @@ return [{
     maxLeadNum,
     existingPhones: Array.from(existingPhones),
     existingNames: Array.from(existingNames),
-    wahaSession: cfg.waha_session || 'default',
+    wahaSession: cfg.waha_session || 'design',
   },
 }];`,
     },
@@ -277,7 +278,7 @@ for (const p of places) {
       mapsUrl,
       baseScore,
       sourceApi: ctx.leadSource === 'apify' ? 'Apify' : 'Serper.dev',
-      wahaSession: ctx.wahaSession || 'default',
+      wahaSession: ctx.wahaSession || 'design',
     },
   });
 }
@@ -525,7 +526,7 @@ for (let i = 0; i < leads.length; i++) {
       'Heat': 'Cold',
       'Lead Score (/10)': l.finalScore,
       'Custom Opener': parsed.opener_caption || fallbackOpener,
-      'Assigned Session': l.wahaSession || 'default',
+      'Assigned Session': l.wahaSession || 'design',
       'First Sent At': '',
       'Last Outbound At': '',
       'Last Inbound At': '',

@@ -1,7 +1,7 @@
 import { workflow, node, trigger, ifElse, expr } from '@n8n/workflow-sdk';
 
 const SHEET_ID = '10O7jmPjgbZur0f98YQibM2brnZxB0ncgjz0KvHRigMs';
-const SUPABASE_URL = 'https://xsiitikrcckzivadvact.supabase.co';
+const SESSIONS_TABLE_ID = 'y5cSE1KH1N4t0LYc';
 
 // Branch 1: Midnight 00:05 WAT Daily Quota Reset
 const midnightTrigger = trigger({
@@ -18,22 +18,32 @@ const midnightTrigger = trigger({
 });
 
 const resetQuotasRpc = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
-    name: 'Reset Daily WAHA Quotas (Supabase RPC)',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
+    name: 'Reset Daily WAHA Quotas (Data Table)',
     parameters: {
-      method: 'POST',
-      url: SUPABASE_URL + '/rest/v1/rpc/reset_design_waha_daily_quotas',
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      sendBody: true,
-      specifyBody: 'json',
-      jsonBody: '{}',
-      options: { timeout: 15000 },
+      resource: 'row',
+      operation: 'update',
+      dataTableId: { __rl: true, mode: 'id', value: SESSIONS_TABLE_ID },
+      filters: {
+        conditions: [
+          { keyName: 'is_active', condition: 'isTrue' },
+        ],
+      },
+      columns: {
+        mappingMode: 'defineBelow',
+        value: {
+          sends_today: 0,
+          followups_today: 0,
+          consecutive_errors: 0,
+        },
+        schema: [
+          { id: 'sends_today', displayName: 'sends_today', required: false, defaultMatch: false, display: true, type: 'number', canBeUsedToMatch: false },
+          { id: 'followups_today', displayName: 'followups_today', required: false, defaultMatch: false, display: true, type: 'number', canBeUsedToMatch: false },
+          { id: 'consecutive_errors', displayName: 'consecutive_errors', required: false, defaultMatch: false, display: true, type: 'number', canBeUsedToMatch: false },
+        ],
+      },
     },
   },
 });
@@ -62,7 +72,7 @@ const checkWahaSession = node({
     },
     parameters: {
       method: 'GET',
-      url: 'https://waha.balos.tech/api/sessions/default',
+      url: 'https://waha.balos.tech/api/sessions/design',
       authentication: 'genericCredentialType',
       genericAuthType: 'httpHeaderAuth',
       options: { timeout: 15000 },
@@ -104,9 +114,9 @@ const emailWahaDown = node({
       resource: 'message',
       operation: 'send',
       sendTo: 'balogunjoshuaolamiku@gmail.com',
-      subject: expr('[URGENT] WAHA Session "default" Status: {{ $json.status || "UNREACHABLE" }}'),
+      subject: expr('[URGENT] WAHA Session "design" Status: {{ $json.status || "UNREACHABLE" }}'),
       emailType: 'text',
-      message: expr('Your WAHA WhatsApp session on https://waha.balos.tech needs attention.\n\nCurrent status: {{ $json.status || "UNREACHABLE" }}\nError detail: {{ $json.error || "None" }}\n\nOpen https://waha.balos.tech/dashboard to restart or re-scan QR code so autonomous outreach continues.'),
+      message: expr('Your WAHA WhatsApp session ("design") on https://waha.balos.tech needs attention.\n\nCurrent status: {{ $json.status || "UNREACHABLE" }}\nError detail: {{ $json.error || "None" }}\n\nOpen https://waha.balos.tech/dashboard to restart or re-scan QR code so autonomous outreach continues.'),
       options: { appendAttribution: false },
     },
   },
@@ -149,6 +159,7 @@ const readQueueDigest = node({
   version: 4.7,
   config: {
     name: 'Read Outreach Queue (Digest)',
+    executeOnce: true,
     credentials: {
       googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
     },
@@ -220,7 +231,7 @@ return [{
     digestText,
     notifyEmail: cfg.hot_lead_notify_email || 'balogunjoshuaolamiku@gmail.com',
     notifyWa: cfg.hot_lead_notify_wa || '2349169768208@c.us',
-    session: cfg.waha_session || 'default',
+    session: cfg.waha_session || 'design',
   },
 }];`,
     },

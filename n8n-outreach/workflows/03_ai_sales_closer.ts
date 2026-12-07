@@ -1,7 +1,7 @@
 import { workflow, node, trigger, ifElse, languageModel, expr } from '@n8n/workflow-sdk';
 
 const SHEET_ID = '10O7jmPjgbZur0f98YQibM2brnZxB0ncgjz0KvHRigMs';
-const SUPABASE_URL = 'https://xsiitikrcckzivadvact.supabase.co';
+const MESSAGES_TABLE_ID = 'NT1HKMWhMlNUwJK5';
 
 const wahaTrigger = trigger({
   type: 'n8n-nodes-base.webhook',
@@ -27,7 +27,7 @@ const parseInboundEvent = node({
 const evt = (raw.body && typeof raw.body === 'object') ? raw.body : raw;
 const eventType = String(evt.event || 'message');
 const p = evt.payload || evt;
-const session = String(evt.session || 'default');
+const session = String(evt.session || 'design');
 
 if (eventType !== 'message' && eventType !== 'message.any') {
   return [{ json: { ignore: true, reason: 'Non-message event: ' + eventType } }];
@@ -92,19 +92,22 @@ const notIgnored = ifElse({
 });
 
 const checkMsgDedupe = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
     name: 'Check Message Dedupe / n8n Origin',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
+    alwaysOutputData: true,
     parameters: {
-      method: 'GET',
-      url: expr(SUPABASE_URL + '/rest/v1/design_messages?wa_message_id=eq.{{ encodeURIComponent($json.msgId) }}&select=id,sent_by'),
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      options: { timeout: 10000 },
+      resource: 'row',
+      operation: 'get',
+      dataTableId: { __rl: true, mode: 'id', value: MESSAGES_TABLE_ID },
+      filters: {
+        conditions: [
+          { keyName: 'wa_message_id', condition: 'eq', keyValue: expr('{{ $json.msgId }}') },
+        ],
+      },
+      returnAll: false,
+      limit: 5,
     },
     onError: 'continueRegularOutput',
   },
@@ -134,6 +137,7 @@ const readConfig = node({
   version: 4.7,
   config: {
     name: 'Read Bot Config',
+    executeOnce: true,
     credentials: {
       googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
     },
@@ -152,6 +156,7 @@ const readQueue = node({
   version: 4.7,
   config: {
     name: 'Read Outreach Queue',
+    executeOnce: true,
     credentials: {
       googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
     },
@@ -172,7 +177,7 @@ const routeAndShield = node({
     name: 'Personal Chat Shield, Takeover Check & Lead Match',
     parameters: {
       jsCode: `const msg = $('Filter Noise & Normalize WAHA Event').first().json;
-const dedupeRows = $('Check Message Dedupe / n8n Origin').all().map(i => i.json).filter(x => x && x.id);
+const dedupeRows = $('Check Message Dedupe / n8n Origin').all().map(i => i.json).filter(x => x && x.wa_message_id);
 
 // Already processed webhook OR message sent by n8n itself -> stop immediately
 if (dedupeRows.length > 0) {
@@ -343,45 +348,72 @@ const shouldAiReply = ifElse({
 });
 
 const logInboundMessage = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
-    name: 'Log Inbound Message (Supabase)',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
+    name: 'Log Inbound Message (Data Table)',
     parameters: {
-      method: 'POST',
-      url: SUPABASE_URL + '/rest/v1/design_messages',
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      sendHeaders: true,
-      headerParameters: {
-        parameters: [{ name: 'Prefer', value: 'resolution=ignore-duplicates' }],
+      resource: 'row',
+      operation: 'insert',
+      dataTableId: { __rl: true, mode: 'id', value: MESSAGES_TABLE_ID },
+      columns: {
+        mappingMode: 'defineBelow',
+        value: {
+          lead_num: expr('{{ String($json.leadNum || "") }}'),
+          brand_name: expr('{{ $json.brandName }}'),
+          wa_chat_id: expr('{{ $json.chatId }}'),
+          phone_e164: expr('{{ $json.phoneE164 }}'),
+          wa_message_id: expr('{{ $json.msgId }}'),
+          direction: 'inbound',
+          sent_by: 'lead',
+          message_type: expr('{{ $json.hasMedia ? "image" : "text" }}'),
+          body: expr('{{ $json.body }}'),
+          media_file_id: '',
+          ai_intent: 'INBOUND',
+        },
+        schema: [
+          { id: 'lead_num', displayName: 'lead_num', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'brand_name', displayName: 'brand_name', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_chat_id', displayName: 'wa_chat_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'phone_e164', displayName: 'phone_e164', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_message_id', displayName: 'wa_message_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'direction', displayName: 'direction', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'sent_by', displayName: 'sent_by', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'message_type', displayName: 'message_type', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'body', displayName: 'body', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'media_file_id', displayName: 'media_file_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'ai_intent', displayName: 'ai_intent', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
       },
-      sendBody: true,
-      specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ lead_num: $json.leadNum ? Number($json.leadNum) : null, brand_name: $json.brandName, wa_chat_id: $json.chatId, phone_e164: $json.phoneE164, wa_message_id: $json.msgId, direction: "inbound", sent_by: "lead", message_type: $json.hasMedia ? "image" : "text", body: $json.body }) }}'),
-      options: { timeout: 10000 },
     },
     onError: 'continueRegularOutput',
   },
 });
 
 const fetchChatHistory = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
-    name: 'Load Last 15 Turns (Supabase)',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
+    name: 'Load Last 15 Turns (Data Table)',
+    alwaysOutputData: true,
     parameters: {
-      method: 'GET',
-      url: expr(SUPABASE_URL + '/rest/v1/design_messages?wa_chat_id=eq.{{ encodeURIComponent($("Personal Chat Shield, Takeover Check & Lead Match").first().json.chatId) }}&order=created_at.desc&limit=15'),
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      options: { timeout: 10000 },
+      resource: 'row',
+      operation: 'get',
+      dataTableId: { __rl: true, mode: 'id', value: MESSAGES_TABLE_ID },
+      filters: {
+        conditions: [
+          {
+            keyName: 'wa_chat_id',
+            condition: 'eq',
+            keyValue: expr('{{ $("Personal Chat Shield, Takeover Check & Lead Match").first().json.chatId }}'),
+          },
+        ],
+      },
+      returnAll: false,
+      limit: 15,
+      orderBy: true,
+      orderByColumn: 'createdAt',
+      orderByDirection: 'DESC',
     },
     onError: 'continueRegularOutput',
   },
@@ -603,26 +635,43 @@ const sendReplyText = node({
 });
 
 const logAiReplySupabase = node({
-  type: 'n8n-nodes-base.httpRequest',
-  version: 4.2,
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
   config: {
-    name: 'Log AI Reply (Supabase)',
-    credentials: {
-      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
-    },
+    name: 'Log AI Reply (Data Table)',
     parameters: {
-      method: 'POST',
-      url: SUPABASE_URL + '/rest/v1/design_messages',
-      authentication: 'predefinedCredentialType',
-      nodeCredentialType: 'supabaseApi',
-      sendHeaders: true,
-      headerParameters: {
-        parameters: [{ name: 'Prefer', value: 'resolution=ignore-duplicates' }],
+      resource: 'row',
+      operation: 'insert',
+      dataTableId: { __rl: true, mode: 'id', value: MESSAGES_TABLE_ID },
+      columns: {
+        mappingMode: 'defineBelow',
+        value: {
+          lead_num: expr('{{ String($("Guard & Parse NVIDIA Sales Decision").first().json.leadNum || "") }}'),
+          brand_name: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.brandName }}'),
+          wa_chat_id: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.chatId }}'),
+          phone_e164: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.phoneE164 }}'),
+          wa_message_id: expr('{{ String($("WAHA Send Balogun Reply").first().json.id || ("ai_" + Date.now())) }}'),
+          direction: 'outbound',
+          sent_by: 'n8n',
+          message_type: 'text',
+          body: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.replyText }}'),
+          media_file_id: '',
+          ai_intent: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.intent }}'),
+        },
+        schema: [
+          { id: 'lead_num', displayName: 'lead_num', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'brand_name', displayName: 'brand_name', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_chat_id', displayName: 'wa_chat_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'phone_e164', displayName: 'phone_e164', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_message_id', displayName: 'wa_message_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'direction', displayName: 'direction', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'sent_by', displayName: 'sent_by', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'message_type', displayName: 'message_type', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'body', displayName: 'body', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'media_file_id', displayName: 'media_file_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'ai_intent', displayName: 'ai_intent', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
       },
-      sendBody: true,
-      specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ lead_num: $("Guard & Parse NVIDIA Sales Decision").first().json.leadNum ? Number($("Guard & Parse NVIDIA Sales Decision").first().json.leadNum) : null, brand_name: $("Guard & Parse NVIDIA Sales Decision").first().json.brandName, wa_chat_id: $("Guard & Parse NVIDIA Sales Decision").first().json.chatId, phone_e164: $("Guard & Parse NVIDIA Sales Decision").first().json.phoneE164, wa_message_id: String($("WAHA Send Balogun Reply").first().json.id || ("ai_" + Date.now())), direction: "outbound", sent_by: "n8n", message_type: "text", body: $("Guard & Parse NVIDIA Sales Decision").first().json.replyText, ai_intent: $("Guard & Parse NVIDIA Sales Decision").first().json.intent }) }}'),
-      options: { timeout: 10000 },
     },
     onError: 'continueRegularOutput',
   },
