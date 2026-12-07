@@ -188,28 +188,27 @@ const nvidiaFollowupModel = languageModel({
       nvidiaApi: { id: 'T7JSFgWCwbFGcz8y', name: 'NVIDIA Nemotron account' },
     },
     parameters: {
-      model: 'nvidia/llama-3.3-nemotron-super-49b-v1.5',
+      model: expr('{{ "nvidia/nemotron-3.5-lightning-30b-a3b" }}'),
       options: {
         temperature: 0.65,
-        maxTokens: 250,
+        maxTokens: 400,
       },
     },
   },
 });
 
 const groqFallback = languageModel({
-  type: '@n8n/n8n-nodes-langchain.lmChatGroq',
-  version: 1,
+  type: '@n8n/n8n-nodes-langchain.lmChatGoogleGemini',
+  version: 1.1,
   config: {
-    name: 'Groq Fallback Model',
+    name: 'Gemini Fallback Model',
     credentials: {
-      groqApi: { id: 'K2TJ2Nr9Aj6pDpDk', name: 'Groq account' },
+      googlePalmApi: { id: 'jay7Bd52IkhpiXCs', name: 'Google Gemini(PaLM) Api account' },
     },
     parameters: {
-      model: 'llama-3.3-70b-versatile',
+      modelName: 'models/gemini-3.1-flash-lite',
       options: {
         temperature: 0.65,
-        maxTokensToSample: 250,
       },
     },
   },
@@ -226,8 +225,7 @@ const draftFollowup = node({
       text: expr('You are Balogun, a warm commercial flyer designer in Lagos texting on WhatsApp. Write ONE short, friendly, unique follow-up message (20–45 words max, ZERO URLs, ZERO <think> tags, NO hashtags, NO quotation marks wrapping the whole text).\n\nBrand: {{ $json.brandName }}\nOwner Name: {{ $json.ownerName || "Unknown" }}\nNiche: {{ $json.niche }}\nFollow-Up Stage: Bump #{{ $json.bumpNumber }} of 2\n\nRules:\n- If Bump #1: Casually check if they saw the free custom December flyer you dropped earlier; mention you are happy to tweak any wording/number on it OR share your December Flash Promo (₦3,000 single flyer, or 4 flyers for ₦10k).\n- If Bump #2 (final nudge): Zero pressure! Remind them the free flyer is theirs to post anytime, and whenever they want 4–14 fresh flyers for their promos, just reply RATES.\n- Output ONLY the plain WhatsApp message text.'),
     },
     subnodes: {
-      model: nvidiaFollowupModel,
-      fallbackModel: groqFallback,
+      model: [nvidiaFollowupModel, groqFallback],
     },
   },
 });
@@ -439,7 +437,13 @@ const updateQueueFollowup = node({
           'Follow-Up Count': expr('{{ String($("Strip Think Tags & Validate Nudge").first().json.bumpNumber) }}'),
           'Next Follow-Up At': expr('{{ $("Strip Think Tags & Validate Nudge").first().json.nextAt }}'),
         },
-        schema: [],
+        schema: [
+          { id: 'Lead #', displayName: 'Lead #', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: true },
+          { id: 'Outreach Status', displayName: 'Outreach Status', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Last Outbound At', displayName: 'Last Outbound At', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Follow-Up Count', displayName: 'Follow-Up Count', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Next Follow-Up At', displayName: 'Next Follow-Up At', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
       },
       options: {},
     },

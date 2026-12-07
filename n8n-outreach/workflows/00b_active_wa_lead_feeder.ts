@@ -1,4 +1,4 @@
-import { workflow, node, trigger, ifElse, languageModel, newCredential, expr } from '@n8n/workflow-sdk';
+import { workflow, node, trigger, ifElse, languageModel, expr } from '@n8n/workflow-sdk';
 
 const SHEET_ID = '10O7jmPjgbZur0f98YQibM2brnZxB0ncgjz0KvHRigMs';
 
@@ -167,7 +167,7 @@ const serperSearch = node({
   config: {
     name: 'Serper.dev Places Search (Free 2,500)',
     credentials: {
-      httpHeaderAuth: newCredential('Serper.dev API Key (X-API-KEY)'),
+      httpHeaderAuth: { id: '5er7DvTAmtVvfj0A', name: 'n8n Academy API Key' },
     },
     parameters: {
       method: 'POST',
@@ -188,7 +188,7 @@ const apifySearch = node({
   config: {
     name: 'Apify Google Maps Scraper (Free $5/mo)',
     credentials: {
-      httpBearerAuth: newCredential('Apify API Token'),
+      httpBearerAuth: { id: 'CracHBdRuCAF0GQd', name: 'Bearer Auth account' },
     },
     parameters: {
       method: 'POST',
@@ -321,10 +321,13 @@ for (let i = 0; i < candidates.length; i++) {
   const lead = candidates[i].json;
   const chk = (checks[i] && checks[i].json) || {};
   if (chk.numberExists === true) {
+    const returnedId = String(chk.chatId || '');
+    const isLid = returnedId.endsWith('@lid');
     verified.push({
       json: {
         ...lead,
-        waChatId: chk.chatId || lead.waChatId,
+        waChatId: isLid ? lead.waChatId : (returnedId || lead.waChatId),
+        waLid: isLid ? returnedId : '',
       },
     });
   }
@@ -437,29 +440,27 @@ const nvidiaModel = languageModel({
       nvidiaApi: { id: 'T7JSFgWCwbFGcz8y', name: 'NVIDIA Nemotron account' },
     },
     parameters: {
-      model: 'nvidia/llama-3.3-nemotron-super-49b-v1.5',
+      model: expr('{{ "google/gemma-3-12b-it" }}'),
       options: {
         temperature: 0.4,
-        maxTokens: 500,
-        responseFormat: 'json_object',
+        maxTokens: 900,
       },
     },
   },
 });
 
 const groqFallback = languageModel({
-  type: '@n8n/n8n-nodes-langchain.lmChatGroq',
-  version: 1,
+  type: '@n8n/n8n-nodes-langchain.lmChatGoogleGemini',
+  version: 1.1,
   config: {
-    name: 'Groq Fallback Model',
+    name: 'Gemini Fallback Model',
     credentials: {
-      groqApi: { id: 'K2TJ2Nr9Aj6pDpDk', name: 'Groq account' },
+      googlePalmApi: { id: 'jay7Bd52IkhpiXCs', name: 'Google Gemini(PaLM) Api account' },
     },
     parameters: {
-      model: 'llama-3.3-70b-versatile',
+      modelName: 'models/gemini-3.1-flash-lite',
       options: {
         temperature: 0.4,
-        maxTokensToSample: 500,
       },
     },
   },
@@ -476,8 +477,7 @@ const buildCreativeBrief = node({
       text: expr('Create a concise, fact-grounded 4:5 promotional flyer brief for this verified Lagos business. NEVER invent fake prices, fake phone numbers, or fake menu items not supported by the category/bio.\n\nBrand: {{ $json.brandName }}\nCategory: {{ $json.niche }}\nAddress: {{ $json.address }}\nPhone: {{ $json.phoneDisplay }}\nWebsite: {{ $json.website || "None" }}\nRating: {{ $json.rating }} ({{ $json.reviews }} reviews)\nWhatsApp Profile & Bio: {{ $json.waProfileSummary }}\nDescription: {{ $json.description }}\n\nReturn ONLY a JSON object with keys:\n- signature_items: string (verified dishes/products inferred strictly from category/bio)\n- headline: string (3-5 punchy uppercase commercial words)\n- sub_copy_cta: string (1 crisp offer line + WhatsApp CTA with exact phone {{ $json.phoneDisplay }})\n- palette_mood: string (2 studio hex colors + 35mm visual mood)\n- opener_caption: string (2-3 short warm Lagos WhatsApp lines gifting the free flyer + mentioning ₦3,000 December Flash Promo / 4 for ₦10k / 7 for ₦18k, ZERO URLs)'),
     },
     subnodes: {
-      model: nvidiaModel,
-      fallbackModel: groqFallback,
+      model: [nvidiaModel, groqFallback],
     },
   },
 });
@@ -518,7 +518,7 @@ for (let i = 0; i < leads.length; i++) {
       'Niche': l.niche,
       'Phone (E164)': l.phoneE164,
       'WA Chat ID': l.waChatId,
-      'WA LID': '',
+      'WA LID': l.waLid || '',
       'WA Active / Business': l.waStatusLabel,
       'Drive File ID': '',
       'Design Filename': '',
@@ -592,7 +592,26 @@ const appendToOutreachQueue = node({
           'Follow-Up Count': expr('{{ $json["Follow-Up Count"] }}'),
           'Notes': expr('{{ $json["Notes"] }}'),
         },
-        schema: [],
+        schema: [
+          { id: 'Lead #', displayName: 'Lead #', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Brand Name', displayName: 'Brand Name', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Owner Name', displayName: 'Owner Name', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'IG Handle', displayName: 'IG Handle', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Niche', displayName: 'Niche', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Phone (E164)', displayName: 'Phone (E164)', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'WA Chat ID', displayName: 'WA Chat ID', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'WA LID', displayName: 'WA LID', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'WA Active / Business', displayName: 'WA Active / Business', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Drive File ID', displayName: 'Drive File ID', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Design Filename', displayName: 'Design Filename', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Outreach Status', displayName: 'Outreach Status', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Heat', displayName: 'Heat', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Lead Score (/10)', displayName: 'Lead Score (/10)', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Custom Opener', displayName: 'Custom Opener', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Assigned Session', displayName: 'Assigned Session', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Follow-Up Count', displayName: 'Follow-Up Count', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Notes', displayName: 'Notes', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
       },
       options: {},
     },
@@ -631,7 +650,23 @@ const appendToDesignBriefs = node({
           'Design Status': expr('{{ $("Parse NVIDIA Brief & Strip Think Tags").item.json["Design Status"] }}'),
           'Source API': expr('{{ $("Parse NVIDIA Brief & Strip Think Tags").item.json["Source API"] }}'),
         },
-        schema: [],
+        schema: [
+          { id: 'Lead #', displayName: 'Lead #', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Brand Name', displayName: 'Brand Name', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Category / Niche', displayName: 'Category / Niche', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'WhatsApp Number (Display)', displayName: 'WhatsApp Number (Display)', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'WA Business Profile & Bio', displayName: 'WA Business Profile & Bio', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Instagram / Website', displayName: 'Instagram / Website', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Lagos Address / Area', displayName: 'Lagos Address / Area', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Signature Dishes / Products & Offers', displayName: 'Signature Dishes / Products & Offers', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Rating & Reviews', displayName: 'Rating & Reviews', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Suggested Flyer Headline', displayName: 'Suggested Flyer Headline', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Suggested Sub-Copy & CTA', displayName: 'Suggested Sub-Copy & CTA', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Recommended Palette & Visual Mood', displayName: 'Recommended Palette & Visual Mood', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Google Maps / Photo Link', displayName: 'Google Maps / Photo Link', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Design Status', displayName: 'Design Status', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Source API', displayName: 'Source API', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
       },
       options: {},
     },

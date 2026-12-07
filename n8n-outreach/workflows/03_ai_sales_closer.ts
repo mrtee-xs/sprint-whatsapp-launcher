@@ -319,7 +319,11 @@ const saveHumanTakeoverSheet = node({
           'Human Takeover Until': expr('{{ $json.takeoverUntil }}'),
           'Last Outbound At': expr('{{ new Date().toISOString() }}'),
         },
-        schema: [],
+        schema: [
+          { id: 'Lead #', displayName: 'Lead #', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: true },
+          { id: 'Human Takeover Until', displayName: 'Human Takeover Until', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Last Outbound At', displayName: 'Last Outbound At', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
       },
       options: {},
     },
@@ -454,29 +458,27 @@ const nvidiaCloserModel = languageModel({
       nvidiaApi: { id: 'T7JSFgWCwbFGcz8y', name: 'NVIDIA Nemotron account' },
     },
     parameters: {
-      model: 'nvidia/llama-3.3-nemotron-super-49b-v1.5',
+      model: expr('{{ "google/gemma-3-12b-it" }}'),
       options: {
         temperature: 0.45,
-        maxTokens: 700,
-        responseFormat: 'json_object',
+        maxTokens: 900,
       },
     },
   },
 });
 
 const groqFallback = languageModel({
-  type: '@n8n/n8n-nodes-langchain.lmChatGroq',
-  version: 1,
+  type: '@n8n/n8n-nodes-langchain.lmChatGoogleGemini',
+  version: 1.1,
   config: {
-    name: 'Groq Fallback Model',
+    name: 'Gemini Fallback Model',
     credentials: {
-      groqApi: { id: 'K2TJ2Nr9Aj6pDpDk', name: 'Groq account' },
+      googlePalmApi: { id: 'jay7Bd52IkhpiXCs', name: 'Google Gemini(PaLM) Api account' },
     },
     parameters: {
-      model: 'llama-3.3-70b-versatile',
+      modelName: 'models/gemini-3.1-flash-lite',
       options: {
         temperature: 0.45,
-        maxTokensToSample: 700,
       },
     },
   },
@@ -493,8 +495,7 @@ const aiCloserChain = node({
       text: expr('You are Balogun (Studio MRTEE-XS), a warm, sharp commercial flyer designer in Lagos texting on WhatsApp. Sound 100% human, friendly, concise (1–3 short WhatsApp paragraphs, 25–80 words). NEVER reveal you are AI. NEVER emit <think> tags. NEVER invent prices.\n\nOFFICIAL DECEMBER FLASH PROMO:\n{{ $json.rateCardText }}\n- Payment terms: 100% upfront on ₦3k, ₦8k & ₦10k packs; 50% deposit / 50% on delivery for ₦18k & ₦35k packs.\n- Revisions: 2 free revisions per flyer + 100% phone/spelling QC.\n- Portfolio link: {{ $json.portfolioUrl }}\n- Bank details (ONLY share when prospect confirms they want to book/pay): {{ $json.bankTransferText }}\n\nPROSPECT INFO:\nBrand: {{ $json.brandName }} | Owner: {{ $json.ownerName || "Unknown" }} | Niche: {{ $json.niche }}\nLatest Message: {{ $json.body }}\n\nCONVERSATION HISTORY:\n{{ $json.transcript }}\n\nRULES:\n- Asking rates -> set send_rate_card_image=true, summarize promo concisely, ask which pack fits.\n- Asking samples/portfolio -> set sample_category ("food"|"beauty"|"sme") & share portfolioUrl.\n- Has in-house designer -> respect warmly, no pushiness, set new_status="Cold — Objection", heat="Cold".\n- Price objection -> pivot smoothly to the ₦3,000 single flash trial.\n- Wants tweak on free flyer -> ask exact wording/number, set intent="FREE_TWEAK", notify_balogun=true.\n- Ready to order/pay -> confirm pack + payment rule, ask for quick brief (dishes/products, prices, phone, handle), include bank details if ready, ask for transfer receipt, set intent="HOT_READY_TO_PAY", new_status="Hot", heat="Hot", notify_balogun=true.\n- Sent payment/receipt -> thank warmly, say verifying alert now, set intent="PAYMENT_RECEIPT", new_status="Hot", heat="Hot", notify_balogun=true.\n- Stop/Not interested -> polite goodbye, set intent="OPT_OUT", new_status="Opted Out", heat="Cold".\n\nReturn ONLY valid JSON:\n{"intent":"RATE_CARD|SAMPLES|FREE_TWEAK|IN_HOUSE_OBJECTION|PRICE_OBJECTION|HOT_READY_TO_PAY|PAYMENT_RECEIPT|OPT_OUT|GENERAL_CHAT","reply_text":"...","send_rate_card_image":false,"sample_category":"none|food|beauty|sme","new_status":"Replied|Hot|Cold — Objection|Opted Out","heat":"Cold|Warm|Hot","notify_balogun":false,"alert_summary":""}'),
     },
     subnodes: {
-      model: nvidiaCloserModel,
-      fallbackModel: groqFallback,
+      model: [nvidiaCloserModel, groqFallback],
     },
   },
 });
@@ -791,7 +792,15 @@ const syncLeadStatusSheet = node({
           'Last Outbound At': expr('{{ new Date().toISOString() }}'),
           'Next Follow-Up At': '',
         },
-        schema: [],
+        schema: [
+          { id: 'Lead #', displayName: 'Lead #', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: true },
+          { id: 'WA LID', displayName: 'WA LID', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Outreach Status', displayName: 'Outreach Status', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Heat', displayName: 'Heat', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Last Inbound At', displayName: 'Last Inbound At', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Last Outbound At', displayName: 'Last Outbound At', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Next Follow-Up At', displayName: 'Next Follow-Up At', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
       },
       options: {},
     },
