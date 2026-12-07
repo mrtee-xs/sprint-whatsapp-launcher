@@ -188,10 +188,11 @@ const nvidiaFollowupModel = languageModel({
       nvidiaApi: { id: 'T7JSFgWCwbFGcz8y', name: 'NVIDIA Nemotron account' },
     },
     parameters: {
-      model: expr('{{ "nvidia/nemotron-3.5-lightning-30b-a3b" }}'),
+      model: expr('{{ "nvidia/nemotron-3.5-bolt-e4b" }}'),
       options: {
-        temperature: 0.65,
-        maxTokens: 400,
+        temperature: 0.7,
+        topP: 0.95,
+        maxTokens: 2048,
       },
     },
   },

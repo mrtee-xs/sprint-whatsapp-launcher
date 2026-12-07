@@ -87,16 +87,16 @@ if (buffered >= 60) {
 }
 
 const queries = [
-  { niche: 'Grills & Suya', query: 'grill house suya shawarma Lekki Phase 1 Lagos Nigeria' },
-  { niche: 'Small Chops & Catering', query: 'small chops event catering Ikeja GRA Lagos Nigeria' },
-  { niche: 'Bakery & Cakes', query: 'custom cake bakery pastries Surulere Lagos Nigeria' },
-  { niche: 'Grills & Suya', query: 'barbecue grill fish bole Victoria Island Lagos Nigeria' },
-  { niche: 'Skincare & Beauty', query: 'skincare cosmetics spa beauty store Lekki Lagos Nigeria' },
-  { niche: 'Small Chops & Catering', query: 'food trays catering kitchen Yaba Gbagada Lagos Nigeria' },
-  { niche: 'Bakery & Cakes', query: 'celebration cakes desserts Ikoyi Victoria Island Lagos Nigeria' },
-  { niche: 'Perfumes & Gifts', query: 'perfume gift hampers boutique Ikeja Lagos Nigeria' },
-  { niche: 'Grills & Suya', query: 'smokehouse asun grills Magodo Omole Lagos Nigeria' },
-  { niche: 'Restaurants & Bowls', query: 'nigerian food bowls peppersoup delivery Lekki Ajah Lagos Nigeria' },
+  { niche: 'Grills & Suya', query: 'grill house suya shawarma Lekki Phase 1 Lagos Nigeria', ll: '@6.4474,3.4723,13z' },
+  { niche: 'Small Chops & Catering', query: 'small chops event catering Ikeja GRA Lagos Nigeria', ll: '@6.5833,3.3500,13z' },
+  { niche: 'Bakery & Cakes', query: 'custom cake bakery pastries Surulere Lagos Nigeria', ll: '@6.4973,3.3568,13z' },
+  { niche: 'Grills & Suya', query: 'barbecue grill fish bole Victoria Island Lagos Nigeria', ll: '@6.4281,3.4219,13z' },
+  { niche: 'Skincare & Beauty', query: 'skincare cosmetics spa beauty store Lekki Lagos Nigeria', ll: '@6.4474,3.4723,13z' },
+  { niche: 'Small Chops & Catering', query: 'food trays catering kitchen Yaba Gbagada Lagos Nigeria', ll: '@6.5158,3.3898,13z' },
+  { niche: 'Bakery & Cakes', query: 'celebration cakes desserts Ikoyi Victoria Island Lagos Nigeria', ll: '@6.4478,3.4375,13z' },
+  { niche: 'Perfumes & Gifts', query: 'perfume gift hampers boutique Ikeja Lagos Nigeria', ll: '@6.6018,3.3515,13z' },
+  { niche: 'Grills & Suya', query: 'smokehouse asun grills Magodo Omole Lagos Nigeria', ll: '@6.6188,3.3790,13z' },
+  { niche: 'Restaurants & Bowls', query: 'nigerian food bowls peppersoup delivery Lekki Ajah Lagos Nigeria', ll: '@6.4698,3.5852,13z' },
 ];
 
 const dayIdx = Math.floor(Date.now() / 86400000) % queries.length;
@@ -109,6 +109,7 @@ return [{
     leadSource,
     niche: chosen.niche,
     query: chosen.query,
+    ll: chosen.ll,
     maxLeadNum,
     existingPhones: Array.from(existingPhones),
     existingNames: Array.from(existingNames),
@@ -171,12 +172,12 @@ const serperSearch = node({
     },
     parameters: {
       method: 'POST',
-      url: 'https://google.serper.dev/places',
+      url: 'https://google.serper.dev/maps',
       authentication: 'genericCredentialType',
       genericAuthType: 'httpHeaderAuth',
       sendBody: true,
       specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ q: $json.query, gl: "ng", hl: "en", num: 20 }) }}'),
+      jsonBody: expr('{{ JSON.stringify({ q: $json.query, ll: $json.ll || "@6.5244,3.3792,12z", gl: "ng", hl: "en", page: 1 }) }}'),
       options: { timeout: 30000 },
     },
   },
@@ -440,10 +441,11 @@ const nvidiaModel = languageModel({
       nvidiaApi: { id: 'T7JSFgWCwbFGcz8y', name: 'NVIDIA Nemotron account' },
     },
     parameters: {
-      model: expr('{{ "google/gemma-3-12b-it" }}'),
+      model: expr('{{ "nvidia/nemotron-3.5-bolt-e4b" }}'),
       options: {
-        temperature: 0.4,
-        maxTokens: 900,
+        temperature: 0.6,
+        topP: 0.95,
+        maxTokens: 3072,
       },
     },
   },
@@ -474,7 +476,7 @@ const buildCreativeBrief = node({
     parameters: {
       promptType: 'define',
       needsFallback: true,
-      text: expr('Create a concise, fact-grounded 4:5 promotional flyer brief for this verified Lagos business. NEVER invent fake prices, fake phone numbers, or fake menu items not supported by the category/bio.\n\nBrand: {{ $json.brandName }}\nCategory: {{ $json.niche }}\nAddress: {{ $json.address }}\nPhone: {{ $json.phoneDisplay }}\nWebsite: {{ $json.website || "None" }}\nRating: {{ $json.rating }} ({{ $json.reviews }} reviews)\nWhatsApp Profile & Bio: {{ $json.waProfileSummary }}\nDescription: {{ $json.description }}\n\nReturn ONLY a JSON object with keys:\n- signature_items: string (verified dishes/products inferred strictly from category/bio)\n- headline: string (3-5 punchy uppercase commercial words)\n- sub_copy_cta: string (1 crisp offer line + WhatsApp CTA with exact phone {{ $json.phoneDisplay }})\n- palette_mood: string (2 studio hex colors + 35mm visual mood)\n- opener_caption: string (2-3 short warm Lagos WhatsApp lines gifting the free flyer + mentioning ₦3,000 December Flash Promo / 4 for ₦10k / 7 for ₦18k, ZERO URLs)'),
+      text: expr('Create a concise, fact-grounded 4:5 promotional flyer brief for this verified Lagos business. NEVER invent fake prices, fake phone numbers, or fake menu items not supported by the category/bio.\n\nBrand: {{ $json.brandName }}\nCategory: {{ $json.niche }}\nAddress: {{ $json.address }}\nPhone: {{ $json.phoneDisplay }}\nWebsite: {{ $json.website || "None" }}\nRating: {{ $json.rating }} ({{ $json.reviews }} reviews)\nWhatsApp Profile & Bio: {{ $json.waProfileSummary }}\nDescription: {{ $json.description }}\n\nReturn ONLY a JSON object with keys:\n- signature_items: string (verified dishes/products inferred strictly from category/bio)\n- headline: string (3-5 punchy uppercase commercial words)\n- sub_copy_cta: string (1 crisp offer line + WhatsApp CTA with exact phone {{ $json.phoneDisplay }})\n- palette_mood: string (2 studio hex colors + 35mm visual mood)\n- opener_caption: string (written from Balogun, a Lagos graphic designer, directly to the owner of {{ $json.brandName }}: 2-3 short warm WhatsApp lines gifting a free custom flyer for their business to post at zero cost, and offering more promo flyers via your December Flash Promo at ₦3,000/flyer, 4 flyers for ₦10,000, or 7 flyers for ₦18,000 — ask if they want your rate card; NEVER confuse flyer prices with their own products/services; ZERO URLs)'),
     },
     subnodes: {
       model: [nvidiaModel, groqFallback],
