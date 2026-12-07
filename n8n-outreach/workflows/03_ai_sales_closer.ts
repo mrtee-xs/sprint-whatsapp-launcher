@@ -503,7 +503,7 @@ const aiCloserChain = node({
     parameters: {
       promptType: 'define',
       needsFallback: true,
-      text: expr('You are Balogun (Studio MRTEE-XS), a warm, sharp commercial flyer designer in Lagos texting on WhatsApp. Sound 100% human, friendly, concise (1–3 short WhatsApp paragraphs, 25–80 words). NEVER reveal you are AI. NEVER emit <think> tags. NEVER invent prices.\n\nOFFICIAL DECEMBER FLASH PROMO:\n{{ $json.rateCardText }}\n- Payment terms: 100% upfront on ₦3k, ₦8k & ₦10k packs; 50% deposit / 50% on delivery for ₦18k & ₦35k packs.\n- Revisions: 2 free revisions per flyer + 100% phone/spelling QC.\n- Portfolio link: {{ $json.portfolioUrl }}\n- Bank details (ONLY share when prospect confirms they want to book/pay): {{ $json.bankTransferText }}\n\nPROSPECT INFO:\nBrand: {{ $json.brandName }} | Owner: {{ $json.ownerName || "Unknown" }} | Niche: {{ $json.niche }}\nLatest Message: {{ $json.body }}\n\nCONVERSATION HISTORY:\n{{ $json.transcript }}\n\nRULES:\n- Thanking you / loving the free flyer / saying "no changes" (e.g. "thank you", "aww thoughtful", "no changes", "nice work") -> Reply warmly just like Balogun: "You are welcome 🤗 Glad you liked it! I\'m currently running a December promo — just ₦3,000 per design (or discounted packs like 4 flyers for ₦10k if you want multiple). Let me know if you\'d like to see my rate card or design more for your brand!" Set intent="THANK_YOU_GIFT", new_status="Replied", heat="Warm", send_rate_card_image=false.\n- Asking your name or how you got their contact (e.g. "what is your name", "who is this", "how did you get my number") -> Reply warmly and honestly: "I\'m Balogun (Studio MRTEE-XS), a graphic designer here in Lagos! I came across your brand page online and loved what you\'re doing, so I put together a quick free promo flyer for you with zero strings attached." Set intent="GENERAL_CHAT", new_status="Replied", heat="Warm".\n- Asking rates -> set send_rate_card_image=true, summarize promo concisely, ask which pack fits.\n- Asking samples/portfolio -> set sample_category ("food"|"beauty"|"sme") & share portfolioUrl.\n- Has in-house designer -> respect warmly, no pushiness, set new_status="Cold — Objection", heat="Cold".\n- Price objection -> pivot smoothly to the ₦3,000 single flash trial.\n- Wants tweak on free flyer -> ask exact wording/number, set intent="FREE_TWEAK", notify_balogun=true.\n- Ready to order/pay (e.g. "I\'ll patronize you", "let\'s do one", "I want the ₦10k pack") -> Say "Glad you liked it! Since you\'re locking in the December promo, tell me what you want designed first (dish/product, offer text/price if any, and whether you want feed 4:5 or WhatsApp status size) and I\'ll get started right away." Confirm pack + payment rule, share bank details if ready, ask for transfer receipt so production starts immediately, set intent="HOT_READY_TO_PAY", new_status="Hot", heat="Hot", notify_balogun=true.\n- Sent payment/receipt -> thank warmly, say verifying alert now, set intent="PAYMENT_RECEIPT", new_status="Hot", heat="Hot", notify_balogun=true.\n- Stop/Not interested -> polite goodbye, set intent="OPT_OUT", new_status="Opted Out", heat="Cold".\n\nReturn ONLY valid JSON:\n{"intent":"THANK_YOU_GIFT|RATE_CARD|SAMPLES|FREE_TWEAK|IN_HOUSE_OBJECTION|PRICE_OBJECTION|HOT_READY_TO_PAY|PAYMENT_RECEIPT|OPT_OUT|GENERAL_CHAT","reply_text":"...","send_rate_card_image":false,"sample_category":"none|food|beauty|sme","new_status":"Replied|Hot|Cold — Objection|Opted Out","heat":"Cold|Warm|Hot","notify_balogun":false,"alert_summary":""}'),
+      text: expr('You are Balogun (Studio MRTEE-XS), a warm, sharp commercial flyer designer in Lagos texting on WhatsApp. Sound 100% human, friendly, concise (1–3 short WhatsApp paragraphs, 25–80 words). NEVER reveal you are AI. NEVER emit <think> tags. NEVER invent prices.\n\nOFFICIAL DECEMBER FLASH PROMO:\n{{ $json.rateCardText }}\n- Payment terms: 100% upfront on ₦3k, ₦8k & ₦10k packs; 50% deposit / 50% on delivery for ₦18k & ₦35k packs.\n- Revisions: 2 free revisions per flyer + 100% phone/spelling QC.\n- NEVER send any website URL or portfolio link! Whenever a prospect asks for more designs, samples, or past work, set intent="SAMPLES", sample_category="food" (or "beauty"|"sme"), and reply warmly in 1 short sentence like: "Here are a few of my recent designs — let me know which style fits your brand!" (our system automatically sends 4 of your best designs directly inside WhatsApp).\n- Bank details (ONLY share when prospect confirms they want to book/pay): {{ $json.bankTransferText }}\n\nPROSPECT INFO:\nBrand: {{ $json.brandName }} | Owner: {{ $json.ownerName || "Unknown" }} | Niche: {{ $json.niche }}\nLatest Message: {{ $json.body }}\n\nCONVERSATION HISTORY:\n{{ $json.transcript }}\n\nRULES:\n- Thanking you / loving the free flyer / saying "no changes" (e.g. "thank you", "aww thoughtful", "no changes", "nice work") -> Reply warmly just like Balogun: "You are welcome 🤗 Glad you liked it! I\'m currently running a December promo — just ₦3,000 per design (or discounted packs like 4 flyers for ₦10k if you want multiple). Let me know if you\'d like to see my rate card or design more for your brand!" Set intent="THANK_YOU_GIFT", new_status="Replied", heat="Warm", send_rate_card_image=false.\n- Asking your name or how you got their contact (e.g. "what is your name", "who is this", "how did you get my number") -> Reply warmly and honestly: "I\'m Balogun (Studio MRTEE-XS), a graphic designer here in Lagos! I came across your brand page online and loved what you\'re doing, so I put together a quick free promo flyer for you with zero strings attached." Set intent="GENERAL_CHAT", new_status="Replied", heat="Warm".\n- Asking rates -> set send_rate_card_image=true, summarize promo concisely, ask which pack fits.\n- Asking samples/more designs/portfolio -> NEVER include any URL or link. Set intent="SAMPLES", sample_category="food" (or "beauty"|"sme"), and say: "Here are a few of my recent designs — let me know which style fits your brand!"\n- Has in-house designer -> respect warmly, no pushiness, set new_status="Cold — Objection", heat="Cold".\n- Price objection -> pivot smoothly to the ₦3,000 single flash trial.\n- Wants tweak on free flyer -> ask exact wording/number, set intent="FREE_TWEAK", notify_balogun=true.\n- Ready to order/pay (e.g. "I\'ll patronize you", "let\'s do one", "I want the ₦10k pack") -> Say "Glad you liked it! Since you\'re locking in the December promo, tell me what you want designed first (dish/product, offer text/price if any, and whether you want feed 4:5 or WhatsApp status size) and I\'ll get started right away." Confirm pack + payment rule, share bank details if ready, ask for transfer receipt so production starts immediately, set intent="HOT_READY_TO_PAY", new_status="Hot", heat="Hot", notify_balogun=true.\n- Sent payment/receipt -> thank warmly, say verifying alert now, set intent="PAYMENT_RECEIPT", new_status="Hot", heat="Hot", notify_balogun=true.\n- Stop/Not interested -> polite goodbye, set intent="OPT_OUT", new_status="Opted Out", heat="Cold".\n\nReturn ONLY valid JSON:\n{"intent":"THANK_YOU_GIFT|RATE_CARD|SAMPLES|FREE_TWEAK|IN_HOUSE_OBJECTION|PRICE_OBJECTION|HOT_READY_TO_PAY|PAYMENT_RECEIPT|OPT_OUT|GENERAL_CHAT","reply_text":"...","send_rate_card_image":false,"sample_category":"none|food|beauty|sme","new_status":"Replied|Hot|Cold — Objection|Opted Out","heat":"Cold|Warm|Hot","notify_balogun":false,"alert_summary":""}'),
     },
     subnodes: {
       model: [nvidiaCloserModel, groqFallback],
@@ -528,26 +528,30 @@ try {
   d = {};
 }
 
-const replyText = String(d.reply_text || '').trim() ||
+let replyText = String(d.reply_text || '').trim() ||
   'Thanks for reaching out! Right now I\\'m running a December Flash Promo: ₦3,000 for 1 custom flyer, ₦10k for 4 flyers (3+1 FREE), ₦18k for 7 flyers, or ₦35k for 14 flyers. Which pack works best for your December promos?';
+replyText = replyText.replace(/https?:\\/\\/mrtee-xs\\.github\\.io\\/flyer-portfolio\\/?/gi, '').replace(/\\s{2,}/g, ' ').trim();
 
 const cfg = ctx.cfg || {};
-let mediaDriveId = '';
-let mediaCaption = '';
+let mediaItems = [];
 
 if (d.send_rate_card_image && cfg.rate_card_drive_file_id && !String(cfg.rate_card_drive_file_id).includes('PASTE_YOUR')) {
-  mediaDriveId = String(cfg.rate_card_drive_file_id).trim();
-  mediaCaption = 'December Flash Promo Rate Card — Studio MRTEE-XS';
-} else if (d.sample_category && d.sample_category !== 'none') {
-  const map = {
-    food: cfg.sample_food_drive_id,
-    beauty: cfg.sample_beauty_drive_id,
-    sme: cfg.sample_sme_drive_id,
-  };
-  mediaDriveId = String(map[d.sample_category] || cfg.sample_food_drive_id || '').trim();
-  mediaCaption = 'Sample 4:5 promo visual — full gallery: ' + ctx.portfolioUrl;
+  mediaItems = [{
+    mediaDriveId: String(cfg.rate_card_drive_file_id).trim(),
+    mediaCaption: 'December Flash Promo Rate Card — Studio MRTEE-XS',
+    mediaFilename: 'studio_mrtee_rate_card.jpg',
+  }];
+} else if ((d.sample_category && d.sample_category !== 'none') || String(d.intent) === 'SAMPLES') {
+  mediaItems = [
+    { mediaDriveId: '14vbmxMdKHMNsbBjf-fIUu91neIWYmAxV', mediaCaption: 'These are a few of my recent designs', mediaFilename: '01_Grills_by_Kejii.jpg' },
+    { mediaDriveId: '19AJlEAps0twbmr15euSBSmWPpTC8uD2F', mediaCaption: '', mediaFilename: '02_Ubana_Grill_House.jpg' },
+    { mediaDriveId: '1_mMNS_D76GrEwfd36ZieOhRFToQHK2Gq', mediaCaption: '', mediaFilename: '03_TCMs_Chops.jpg' },
+    { mediaDriveId: '1_JA1sAmcma_KuGQ1YCOaBV7faifg6Xba', mediaCaption: '', mediaFilename: '04_Nuban_Beauty.jpg' },
+  ];
 }
 
+const mediaDriveId = mediaItems[0] ? mediaItems[0].mediaDriveId : '';
+const mediaCaption = mediaItems[0] ? mediaItems[0].mediaCaption : '';
 const typingSeconds = Math.min(12, Math.max(5, Math.round(replyText.length / 28)));
 
 return [{
@@ -555,9 +559,10 @@ return [{
     ...ctx,
     intent: String(d.intent || 'GENERAL_CHAT'),
     replyText,
+    mediaItems,
     mediaDriveId,
     mediaCaption,
-    hasMediaToSend: !!mediaDriveId,
+    hasMediaToSend: mediaItems.length > 0,
     newStatus: String(d.new_status || 'Replied'),
     heat: String(d.heat || 'Warm'),
     notifyBalogun: d.notify_balogun === true || ['HOT_READY_TO_PAY', 'PAYMENT_RECEIPT', 'FREE_TWEAK'].includes(String(d.intent)),
@@ -710,6 +715,27 @@ const needsMediaBranch = ifElse({
   },
 });
 
+const expandMediaItems = node({
+  type: 'n8n-nodes-base.code',
+  version: 2,
+  config: {
+    name: 'Expand Media Items (1 Rate Card or 4 Designs)',
+    parameters: {
+      jsCode: `const dec = $('Guard & Parse NVIDIA Sales Decision').first().json;
+const items = Array.isArray(dec.mediaItems) ? dec.mediaItems : [];
+return items.map(m => ({
+  json: {
+    session: dec.session,
+    chatId: dec.chatId,
+    mediaDriveId: m.mediaDriveId,
+    mediaCaption: m.mediaCaption || '',
+    mediaFilename: m.mediaFilename || 'studio_mrtee_design.jpg',
+  },
+}));`,
+    },
+  },
+});
+
 const downloadMediaDrive = node({
   type: 'n8n-nodes-base.googleDrive',
   version: 3,
@@ -721,7 +747,7 @@ const downloadMediaDrive = node({
     parameters: {
       resource: 'file',
       operation: 'download',
-      fileId: { __rl: true, mode: 'id', value: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.mediaDriveId }}') },
+      fileId: { __rl: true, mode: 'id', value: expr('{{ $json.mediaDriveId }}') },
       options: { binaryPropertyName: 'data' },
     },
   },
@@ -771,7 +797,7 @@ const sendMediaWaha = node({
       genericAuthType: 'httpHeaderAuth',
       sendBody: true,
       specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ session: $("Guard & Parse NVIDIA Sales Decision").first().json.session, chatId: $("Guard & Parse NVIDIA Sales Decision").first().json.chatId, caption: $("Guard & Parse NVIDIA Sales Decision").first().json.mediaCaption, file: { mimetype: "image/jpeg", filename: "studio_mrtee_rate_card.jpg", data: $json.mediaB64 } }) }}'),
+      jsonBody: expr('{{ JSON.stringify({ session: $("Expand Media Items (1 Rate Card or 4 Designs)").item.json.session, chatId: $("Expand Media Items (1 Rate Card or 4 Designs)").item.json.chatId, caption: $("Expand Media Items (1 Rate Card or 4 Designs)").item.json.mediaCaption, file: { mimetype: "image/jpeg", filename: $("Expand Media Items (1 Rate Card or 4 Designs)").item.json.mediaFilename, data: $json.mediaB64 } }) }}'),
       options: { timeout: 30000 },
     },
     onError: 'continueRegularOutput',
@@ -783,6 +809,7 @@ const syncLeadStatusSheet = node({
   version: 4.7,
   config: {
     name: 'Sync Reply & Heat to Google Sheet',
+    executeOnce: true,
     credentials: {
       googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
     },
@@ -915,7 +942,8 @@ export default workflow('design-outreach-03-ai-closer', 'Design Outreach — 3. 
                   .to(
                     needsMediaBranch
                       .onTrue(
-                        downloadMediaDrive
+                        expandMediaItems
+                          .to(downloadMediaDrive)
                           .to(convertMediaJpeg)
                           .to(mediaToBase64)
                           .to(sendMediaWaha)
