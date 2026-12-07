@@ -87,10 +87,10 @@ const selectOneLead = node({
 const cfg = {};
 for (const r of cfgRows) {
   const k = String(r['Setting Key'] || '').trim();
-  if (k) cfg[k] = String(r['Value'] || '').trim();
+  if (k) cfg[k] = String(r['Value'] ?? '').trim();
 }
 
-if (String(cfg.automation_paused || 'TRUE').toUpperCase() !== 'FALSE') {
+if (String(cfg.automation_paused ?? 'TRUE').trim().toUpperCase() !== 'FALSE') {
   return [{ json: { proceed: false, reason: 'automation_paused is TRUE in Bot Config' } }];
 }
 

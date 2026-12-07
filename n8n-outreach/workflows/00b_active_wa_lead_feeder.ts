@@ -62,7 +62,7 @@ const pickDailyQuery = node({
 const cfg = {};
 for (const r of cfgRows) {
   const k = String(r['Setting Key'] || '').trim();
-  if (k) cfg[k] = String(r['Value'] || '').trim();
+  if (k) cfg[k] = String(r['Value'] ?? '').trim();
 }
 
 const queueRows = $('Read Existing Outreach Queue').all().map(i => i.json);

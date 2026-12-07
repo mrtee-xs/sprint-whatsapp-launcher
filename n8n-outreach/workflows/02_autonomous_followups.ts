@@ -11,7 +11,7 @@ const hourlySchedule = trigger({
     name: 'Hourly Follow-Up Engine (10:00–18:00 WAT)',
     parameters: {
       rule: {
-        interval: [{ field: 'cronExpression', expression: '10 10-18 * * 1-6' }],
+        interval: [{ field: 'cronExpression', expression: '10,35 10-18 * * 1-6' }],
       },
     },
   },
@@ -84,10 +84,10 @@ const pickDueFollowUp = node({
 const cfg = {};
 for (const r of cfgRows) {
   const k = String(r['Setting Key'] || '').trim();
-  if (k) cfg[k] = String(r['Value'] || '').trim();
+  if (k) cfg[k] = String(r['Value'] ?? '').trim();
 }
 
-if (String(cfg.automation_paused || 'TRUE').toUpperCase() !== 'FALSE') {
+if (String(cfg.automation_paused ?? 'TRUE').trim().toUpperCase() !== 'FALSE') {
   return [{ json: { proceed: false, reason: 'automation_paused is TRUE' } }];
 }
 
@@ -140,11 +140,14 @@ if (!due) {
 
 const r = due.row;
 const bumpNumber = due.count + 1;
+const rawBrand = String(r['Brand Name'] || '').trim();
+const displayBrand = /^WhatsApp Prospect/i.test(rawBrand) ? '' : rawBrand;
 return [{
   json: {
     proceed: true,
     leadNum: String(r['Lead #']),
-    brandName: String(r['Brand Name']),
+    brandName: rawBrand,
+    displayBrand,
     ownerName: String(r['Owner Name'] || ''),
     niche: String(r['Niche'] || 'Food & Catering'),
     phoneE164: due.phone,
@@ -223,7 +226,7 @@ const draftFollowup = node({
     parameters: {
       promptType: 'define',
       needsFallback: true,
-      text: expr('You are Balogun, a warm commercial flyer designer in Lagos texting on WhatsApp. Write ONE short, friendly, unique follow-up message (20–45 words max, ZERO URLs, ZERO <think> tags, NO hashtags, NO quotation marks wrapping the whole text).\n\nBrand: {{ $json.brandName }}\nOwner Name: {{ $json.ownerName || "Unknown" }}\nNiche: {{ $json.niche }}\nFollow-Up Stage: Bump #{{ $json.bumpNumber }} of 2\n\nRules:\n- If Bump #1: Warmly check if they saw the free promotional design you made for their brand and ask if there are any changes they\'d like on it; casually add that you\'re running a December promo at ₦3,000 per design if they need more for December.\n- If Bump #2 (final nudge): Zero pressure! Remind them the free flyer is theirs to post anytime, and whenever they want 4–14 fresh flyers for their promos, just reply RATES.\n- Output ONLY the plain WhatsApp message text.'),
+      text: expr('You are Balogun, a warm commercial flyer designer in Lagos texting on WhatsApp. Write ONE short, friendly, unique follow-up message (20–45 words max, ZERO URLs, ZERO <think> tags, NO hashtags, NO quotation marks wrapping the whole text).\n\nBrand: {{ $json.displayBrand || "your business" }}\nOwner Name: {{ $json.ownerName || "Unknown" }}\nNiche: {{ $json.niche }}\nFollow-Up Stage: Bump #{{ $json.bumpNumber }} of 2\n\nRules:\n- If Bump #1: Briefly greet as Balogun, warmly check if they saw the free promotional design you made for their brand a couple days ago, and ask if there are any changes they\'d like on it; casually add that you\'re running a December promo at ₦3,000 per design if they need more.\n- If Bump #2 (final nudge): Zero pressure! Remind them the free flyer is theirs to post anytime, and whenever they want 4–14 fresh flyers for their promos, just reply RATES.\n- Output ONLY the plain WhatsApp message text.'),
     },
     subnodes: {
       model: [nvidiaFollowupModel, groqFallback],
@@ -239,13 +242,13 @@ const cleanFollowupText = node({
     parameters: {
       jsCode: `const lead = $('Claim 1 Due Follow-Up Lead').first().json;
 let msg = String($json.text || $json.output || $json.content || '');
-msg = msg.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();
+msg = msg.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/<think>[\\s\\S]*$/gi, '').trim();
 msg = msg.replace(/^["']|["']$/g, '').trim();
 
 if (!msg || msg.length < 15) {
-  const greet = lead.ownerName ? ('Hey ' + lead.ownerName) : ('Hi ' + lead.brandName);
+  const greet = lead.ownerName ? ('Hey ' + lead.ownerName) : (lead.displayBrand ? ('Hi ' + lead.displayBrand) : 'Hi there');
   msg = lead.bumpNumber === 1
-    ? (greet + ', just checking if you saw the free December promo flyer I dropped earlier — happy to adjust any text on it or share my ₦3k December Flash Promo rates (4 flyers for ₦10k).')
+    ? (greet + ', Balogun here — just checking if you saw the free promotional design I made for your brand a couple days ago. Happy to tweak anything on it or share my ₦3k December Flash Promo rates (4 flyers for ₦10k).')
     : (greet + ', last quick nudge on the free promo flyer — feel free to post it anytime! Whenever you need fresh campaign flyers, just reply RATES and I\\'ll send my promo packages over.');
 }
 

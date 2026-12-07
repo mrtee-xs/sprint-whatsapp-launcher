@@ -198,7 +198,7 @@ const cfgRows = $('Read Bot Config').all().map(i => i.json);
 const cfg = {};
 for (const r of cfgRows) {
   const k = String(r['Setting Key'] || '').trim();
-  if (k) cfg[k] = String(r['Value'] || '').trim();
+  if (k) cfg[k] = String(r['Value'] ?? '').trim();
 }
 
 const queue = $('Read Outreach Queue').all().map(i => i.json);

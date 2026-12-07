@@ -183,7 +183,7 @@ const buildEveningDigest = node({
 const cfg = {};
 for (const r of cfgRows) {
   const k = String(r['Setting Key'] || '').trim();
-  if (k) cfg[k] = String(r['Value'] || '').trim();
+  if (k) cfg[k] = String(r['Value'] ?? '').trim();
 }
 
 const threshold = parseInt(cfg.low_design_alert_threshold || '15', 10);
