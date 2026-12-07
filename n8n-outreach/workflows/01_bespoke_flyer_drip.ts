@@ -139,7 +139,7 @@ return [{
     waChatId: String(readyLead['WA Chat ID'] || (phone + '@c.us')),
     driveFileId: String(readyLead['Drive File ID']).trim(),
     designFilename: String(readyLead['Design Filename'] || (String(readyLead['Lead #']) + '_flyer.jpg')),
-    caption: String(readyLead['Custom Opener'] || '').trim(),
+    caption: String(readyLead['Custom Opener'] || '').trim() || 'Good day, I made a promotional design for your brand that I know you will like.\\n\\nI am giving it for free — are there any changes you would like me to make to it?',
     sessionName: chosenSession.session_name,
     sendsToday: Number(chosenSession.sends_today || 0),
     jitterSec,
@@ -284,10 +284,13 @@ const items = $input.all().map(i => i.json).filter(m => m && (m.id || m.body || 
 const alreadyMessaged = items.length > 0 && !items[0].error && !items[0].statusCode;
 const hasInbound = alreadyMessaged && items.some(m => m.fromMe === false);
 
+const chkId = String(chk.chatId || '');
+const waChatId = (chkId && !chkId.endsWith('@lid')) ? chkId : lead.waChatId;
+
 return [{
   json: {
     ...lead,
-    waChatId: chk.chatId || lead.waChatId,
+    waChatId,
     alreadyMessaged,
     detectedStatus: hasInbound ? 'Replied' : 'Sent',
   },
