@@ -6,6 +6,30 @@
 
 ---
 
+## Batch 8 Overview & Reference Mapping (Leads #70–#80)
+
+| # | Brand Name | WhatsApp | Target Upload (WF0A / posters/) | Assigned Reference (designs/ref/) |
+| ---: | --- | --- | --- | --- |
+| 70 | **PdermSkin Cosmetics Day Spa** | [0907 274 3774](https://wa.me/2349072743774) | `70_PdermSkin_Spa.png` | `42ab183c39b7af925725e287e9a7e044.jpg` ([Open Reference](https://drive.google.com/file/d/1a9vmkRv4LQi-1ljsfCkwkQDN_uthu95H/view)) |
+| 71 | **Skin Therapy Beauty and Spa Lekki Lagos** | [0901 884 3314](https://wa.me/2349018843314) | `71_Skin_Therapy_Spa.png` | `51fc107c20b1be8ace4cde6de3adb2a7.jpg` ([Open Reference](https://drive.google.com/file/d/1MAkkoYSjlfzZMOmASHi9NACD8A-4aYQ-/view)) |
+| 72 | **Beauty Connoisseur Lekki** | [0915 157 1858](https://wa.me/2349151571858) | `72_Beauty_Connoisseur.png` | `390a2960396a827c3d4c0c44b6387e45.jpg` ([Open Reference](https://drive.google.com/file/d/1UYXPhsNfgIf01B5ZgX8Pi6hRDPgsJLuG/view)) |
+| 73 | **Allure Beauty Store Lekki** | [0706 931 7165](https://wa.me/2347069317165) | `73_Allure_Beauty_Store.png` | `b87961fa8575944b460cd42f7c3f2a7e.jpg` ([Open Reference](https://drive.google.com/file/d/1lsMJjPYEkyvck3pq0y-m-hIoffLiYM29/view)) |
+| 74 | **SDB Spa & Skincare 24Hours Service** | [0818 000 3945](https://wa.me/2348180003945) | `74_SDB_Spa_Skincare.png` | `6fa722a5f0ab015cd7222753e1e95e35.jpg` ([Open Reference](https://drive.google.com/file/d/1SfEyVTXfIThn2iCZRg32Qd_bou7TLy7a/view)) |
+| 75 | **Sooyah Bistro Admiralty Lekki** | [0707 000 1438](https://wa.me/2347070001438) | `75_Sooyah_Bistro.png` | `3f8ee780ab0ee16307d81fac67379c6d.jpg` ([Open Reference](https://drive.google.com/file/d/1dNC3VRHO_YaoZY6Z8jRzV7j_SPYNDwZ0/view)) |
+| 76 | **Suya Truck** | [0913 333 3590](https://wa.me/2349133333590) | `76_Suya_Truck.png` | `1048635094510488891.jfif` ([Open Reference](https://drive.google.com/file/d/1c6LYTGmGMrHBM4GqE-q6mm4K_rfViD1h/view)) |
+| 77 | **Istanbul Cafe & Grill - Lekki Phase 1** | [0916 651 4000](https://wa.me/2349166514000) | `77_Istanbul_Cafe_Grill.png` | `🐟 Special Fish Menu at Dawat-e-Sheraz….jfif` ([Open Reference](https://drive.google.com/file/d/1v1qC_TykxgCsbr40Q6WCHXJpVVsr7lla/view)) |
+| 78 | **Norma** | [0915 387 7114](https://wa.me/2349153877114) | `78_Norma_Grill.png` | `Flyer ILustration #B.jfif` ([Open Reference](https://drive.google.com/file/d/1WjOmwJ_7tTetXXKFNmQ5qVSb5_7SgXZU/view)) |
+| 79 | **Panu Lagos** | [0707 459 3765](https://wa.me/2347074593765) | `79_Panu_Lagos.png` | `BRAND DESIGN.jfif` ([Open Reference](https://drive.google.com/file/d/1J3Go2TdiYJTlJwX53HMkvl-Ob0J_7jPy/view)) |
+| 80 | **Suyatribe (Suya & Grill Truck)** | [0906 918 0034](https://wa.me/2349069180034) | `80_Suyatribe.png` | `a8e37c998c6e3d49caee51a23e6662d4_(1).jpg` ([Open Reference](https://drive.google.com/file/d/1LeaDCa3rKQnVnScbzvk3K9iFcy2z6iuA/view)) |
+
+- **Deduplication:** Skipped `51fc107c20b1be8ace4cde6de3adb2a7_(1).jpg` (byte-identical to `#71`'s reference).
+- **Banked Spare Skincare/Facial References (`designs/ref/`):**
+  - `78e64961e27ebc6d3dd2e63f52a79da9.jpg` ([Open Reference](https://drive.google.com/file/d/1PqKuF5itPdM36z9bf8bWsuHa3EurApS3/view))
+  - `5185309ea271dfb71a0c99034e7bef2f.jpg` ([Open Reference](https://drive.google.com/file/d/1ZpYE42BVjnwK9D4KvDyc7IywP4B8euyQ/view))
+  - `271eb97d46668df6262b9fe70aace42f.jpg` ([Open Reference](https://drive.google.com/file/d/1T2PgyhIjrcKUJypEddmkUPl9DaDktV4G/view))
+
+---
+
 ## 70. PDERMSKIN COSMETICS DAY SPA
 **Drive Upload Filename:** `70_PdermSkin_Spa.png`  
 **Verified Brand Intel:** Skincare products & therapeutic massage day spa serving **Lekki–Ajah / Sangotedo / Ibeju-Lekki, Lagos** (`4.9★` Google reviews). **Verified WhatsApp:** **`0907 274 3774`** (`wa.me/2349072743774`). *(Use crisp short brand title `PdermSkin` — never paste long SEO Google Business strings.)*
