@@ -1,0 +1,434 @@
+import { workflow, node, trigger, ifElse, languageModel, expr } from '@n8n/workflow-sdk';
+
+const SHEET_ID = '10O7jmPjgbZur0f98YQibM2brnZxB0ncgjz0KvHRigMs';
+const SUPABASE_URL = 'https://xsiitikrcckzivadvact.supabase.co';
+
+const hourlySchedule = trigger({
+  type: 'n8n-nodes-base.scheduleTrigger',
+  version: 1.2,
+  config: {
+    name: 'Hourly Follow-Up Engine (10:00–18:00 WAT)',
+    parameters: {
+      rule: {
+        interval: [{ field: 'cronExpression', expression: '10 10-18 * * 1-6' }],
+      },
+    },
+  },
+});
+
+const readConfig = node({
+  type: 'n8n-nodes-base.googleSheets',
+  version: 4.7,
+  config: {
+    name: 'Read Bot Config',
+    credentials: {
+      googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
+    },
+    parameters: {
+      resource: 'sheet',
+      operation: 'read',
+      documentId: { __rl: true, mode: 'id', value: SHEET_ID },
+      sheetName: { __rl: true, mode: 'name', value: 'Bot Config' },
+      options: {},
+    },
+  },
+});
+
+const getActiveSessions = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.2,
+  config: {
+    name: 'Get WAHA Sessions (Supabase)',
+    credentials: {
+      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
+    },
+    parameters: {
+      method: 'GET',
+      url: SUPABASE_URL + '/rest/v1/design_waha_sessions?is_active=eq.true',
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'supabaseApi',
+      options: { timeout: 15000 },
+    },
+  },
+});
+
+const readQueue = node({
+  type: 'n8n-nodes-base.googleSheets',
+  version: 4.7,
+  config: {
+    name: 'Read Outreach Queue',
+    credentials: {
+      googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
+    },
+    parameters: {
+      resource: 'sheet',
+      operation: 'read',
+      documentId: { __rl: true, mode: 'id', value: SHEET_ID },
+      sheetName: { __rl: true, mode: 'name', value: 'Autonomous Outreach Queue' },
+      options: {},
+    },
+  },
+});
+
+const pickDueFollowUp = node({
+  type: 'n8n-nodes-base.code',
+  version: 2,
+  config: {
+    name: 'Claim 1 Due Follow-Up Lead',
+    parameters: {
+      jsCode: `const cfgRows = $('Read Bot Config').all().map(i => i.json);
+const cfg = {};
+for (const r of cfgRows) {
+  const k = String(r['Setting Key'] || '').trim();
+  if (k) cfg[k] = String(r['Value'] || '').trim();
+}
+
+if (String(cfg.automation_paused || 'TRUE').toUpperCase() !== 'FALSE') {
+  return [{ json: { proceed: false, reason: 'automation_paused is TRUE' } }];
+}
+
+const sessions = $('Get WAHA Sessions (Supabase)').all().map(i => i.json);
+const sessionByName = {};
+for (const s of sessions) {
+  if (s.session_name) sessionByName[s.session_name] = s;
+}
+
+const nowMs = Date.now();
+const maxFollowups = parseInt(cfg.daily_followup_target || '25', 10);
+const queue = $('Read Outreach Queue').all().map(i => i.json);
+
+let due = null;
+for (const r of queue) {
+  const st = String(r['Outreach Status'] || '').trim();
+  if (st !== 'Sent' && st !== 'Follow-Up 1') continue;
+  if (String(r['Last Inbound At'] || '').trim() !== '') continue;
+  const count = parseInt(String(r['Follow-Up Count'] || '0'), 10);
+  if (count >= 2) continue;
+
+  const phone = String(r['Phone (E164)'] || '').replace(/\\D+/g, '');
+  if (!phone) continue;
+
+  const takeoverStr = String(r['Human Takeover Until'] || '').trim();
+  if (takeoverStr) {
+    const tMs = Date.parse(takeoverStr);
+    if (!Number.isNaN(tMs) && tMs > nowMs) continue;
+  }
+
+  const nextStr = String(r['Next Follow-Up At'] || '').trim();
+  if (nextStr) {
+    const nMs = Date.parse(nextStr);
+    if (!Number.isNaN(nMs) && nMs > nowMs) continue;
+  }
+
+  const sessName = String(r['Assigned Session'] || cfg.waha_session || 'default').trim();
+  const sess = sessionByName[sessName];
+  if (!sess || Number(sess.followups_today || 0) >= Math.min(Number(sess.followup_limit_today || 25), maxFollowups)) {
+    continue;
+  }
+
+  due = { row: r, sess, count, phone };
+  break;
+}
+
+if (!due) {
+  return [{ json: { proceed: false, reason: 'No due follow-ups right now' } }];
+}
+
+const r = due.row;
+const bumpNumber = due.count + 1;
+return [{
+  json: {
+    proceed: true,
+    leadNum: String(r['Lead #']),
+    brandName: String(r['Brand Name']),
+    ownerName: String(r['Owner Name'] || ''),
+    niche: String(r['Niche'] || 'Food & Catering'),
+    phoneE164: due.phone,
+    waChatId: String(r['WA Chat ID'] || (due.phone + '@c.us')),
+    sessionName: due.sess.session_name,
+    followupsToday: Number(due.sess.followups_today || 0),
+    bumpNumber,
+  },
+}];`,
+    },
+  },
+});
+
+const hasDueLead = ifElse({
+  version: 2.2,
+  config: {
+    name: 'Found Due Follow-Up?',
+    parameters: {
+      conditions: {
+        options: { caseSensitive: true, typeValidation: 'loose' },
+        conditions: [
+          {
+            id: 'has-due',
+            leftValue: expr('{{ $json.proceed }}'),
+            rightValue: true,
+            operator: { type: 'boolean', operation: 'true', singleValue: true },
+          },
+        ],
+        combinator: 'and',
+      },
+    },
+  },
+});
+
+const nvidiaFollowupModel = languageModel({
+  type: '@n8n/n8n-nodes-langchain.lmChatNvidia',
+  version: 1,
+  config: {
+    name: 'NVIDIA Nemotron Free Model',
+    credentials: {
+      nvidiaApi: { id: 'T7JSFgWCwbFGcz8y', name: 'NVIDIA Nemotron account' },
+    },
+    parameters: {
+      model: 'nvidia/llama-3.3-nemotron-super-49b-v1.5',
+      options: {
+        temperature: 0.65,
+        maxTokens: 250,
+      },
+    },
+  },
+});
+
+const groqFallback = languageModel({
+  type: '@n8n/n8n-nodes-langchain.lmChatGroq',
+  version: 1,
+  config: {
+    name: 'Groq Fallback Model',
+    credentials: {
+      groqApi: { id: 'K2TJ2Nr9Aj6pDpDk', name: 'Groq account' },
+    },
+    parameters: {
+      model: 'llama-3.3-70b-versatile',
+      options: {
+        temperature: 0.65,
+        maxTokensToSample: 250,
+      },
+    },
+  },
+});
+
+const draftFollowup = node({
+  type: '@n8n/n8n-nodes-langchain.chainLlm',
+  version: 1.9,
+  config: {
+    name: 'Compose Unique Follow-Up (NVIDIA)',
+    parameters: {
+      promptType: 'define',
+      needsFallback: true,
+      text: expr('You are Balogun, a warm commercial flyer designer in Lagos texting on WhatsApp. Write ONE short, friendly, unique follow-up message (20–45 words max, ZERO URLs, ZERO <think> tags, NO hashtags, NO quotation marks wrapping the whole text).\n\nBrand: {{ $json.brandName }}\nOwner Name: {{ $json.ownerName || "Unknown" }}\nNiche: {{ $json.niche }}\nFollow-Up Stage: Bump #{{ $json.bumpNumber }} of 2\n\nRules:\n- If Bump #1: Casually check if they saw the free custom December flyer you dropped earlier; mention you are happy to tweak any wording/number on it OR share your December Flash Promo (₦3,000 single flyer, or 4 flyers for ₦10k).\n- If Bump #2 (final nudge): Zero pressure! Remind them the free flyer is theirs to post anytime, and whenever they want 4–14 fresh flyers for their promos, just reply RATES.\n- Output ONLY the plain WhatsApp message text.'),
+    },
+    subnodes: {
+      model: nvidiaFollowupModel,
+      fallbackModel: groqFallback,
+    },
+  },
+});
+
+const cleanFollowupText = node({
+  type: 'n8n-nodes-base.code',
+  version: 2,
+  config: {
+    name: 'Strip Think Tags & Validate Nudge',
+    parameters: {
+      jsCode: `const lead = $('Claim 1 Due Follow-Up Lead').first().json;
+let msg = String($json.text || $json.output || $json.content || '');
+msg = msg.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();
+msg = msg.replace(/^["']|["']$/g, '').trim();
+
+if (!msg || msg.length < 15) {
+  const greet = lead.ownerName ? ('Hey ' + lead.ownerName) : ('Hi ' + lead.brandName);
+  msg = lead.bumpNumber === 1
+    ? (greet + ', just checking if you saw the free December promo flyer I dropped earlier — happy to adjust any text on it or share my ₦3k December Flash Promo rates (4 flyers for ₦10k).')
+    : (greet + ', last quick nudge on the free promo flyer — feel free to post it anytime! Whenever you need fresh campaign flyers, just reply RATES and I\\'ll send my promo packages over.');
+}
+
+const nextStatus = lead.bumpNumber === 1 ? 'Follow-Up 1' : 'Cold — No Reply';
+const nextAt = lead.bumpNumber === 1
+  ? new Date(Date.now() + 96 * 3600 * 1000).toISOString()
+  : '';
+
+return [{
+  json: {
+    ...lead,
+    messageText: msg,
+    nextStatus,
+    nextAt,
+  },
+}];`,
+    },
+  },
+});
+
+const startTyping = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'WAHA Start Typing',
+    credentials: {
+      httpHeaderAuth: { id: 'q6CGGDtxFgWcQTpu', name: 'Header Auth account 2' },
+    },
+    parameters: {
+      method: 'POST',
+      url: 'https://waha.balos.tech/api/startTyping',
+      authentication: 'genericCredentialType',
+      genericAuthType: 'httpHeaderAuth',
+      sendBody: true,
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ session: $json.sessionName, chatId: $json.waChatId }) }}'),
+      options: { timeout: 15000 },
+    },
+    onError: 'continueRegularOutput',
+  },
+});
+
+const waitTyping = node({
+  type: 'n8n-nodes-base.wait',
+  version: 1.1,
+  config: {
+    name: 'Typing Delay (4s)',
+    parameters: { amount: 4, unit: 'seconds' },
+  },
+});
+
+const sendFollowupText = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'WAHA Send Follow-Up Text',
+    credentials: {
+      httpHeaderAuth: { id: 'q6CGGDtxFgWcQTpu', name: 'Header Auth account 2' },
+    },
+    parameters: {
+      method: 'POST',
+      url: 'https://waha.balos.tech/api/sendText',
+      authentication: 'genericCredentialType',
+      genericAuthType: 'httpHeaderAuth',
+      sendBody: true,
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ session: $("Strip Think Tags & Validate Nudge").first().json.sessionName, chatId: $("Strip Think Tags & Validate Nudge").first().json.waChatId, text: $("Strip Think Tags & Validate Nudge").first().json.messageText }) }}'),
+      options: { timeout: 30000 },
+    },
+  },
+});
+
+const stopTyping = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.5,
+  config: {
+    name: 'WAHA Stop Typing',
+    credentials: {
+      httpHeaderAuth: { id: 'q6CGGDtxFgWcQTpu', name: 'Header Auth account 2' },
+    },
+    parameters: {
+      method: 'POST',
+      url: 'https://waha.balos.tech/api/stopTyping',
+      authentication: 'genericCredentialType',
+      genericAuthType: 'httpHeaderAuth',
+      sendBody: true,
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ session: $("Strip Think Tags & Validate Nudge").first().json.sessionName, chatId: $("Strip Think Tags & Validate Nudge").first().json.waChatId }) }}'),
+      options: { timeout: 15000 },
+    },
+    onError: 'continueRegularOutput',
+  },
+});
+
+const logFollowupSupabase = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.2,
+  config: {
+    name: 'Log Follow-Up Message (Supabase)',
+    credentials: {
+      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
+    },
+    parameters: {
+      method: 'POST',
+      url: SUPABASE_URL + '/rest/v1/design_messages',
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'supabaseApi',
+      sendHeaders: true,
+      headerParameters: {
+        parameters: [{ name: 'Prefer', value: 'resolution=ignore-duplicates' }],
+      },
+      sendBody: true,
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ lead_num: Number($("Strip Think Tags & Validate Nudge").first().json.leadNum), brand_name: $("Strip Think Tags & Validate Nudge").first().json.brandName, wa_chat_id: $("Strip Think Tags & Validate Nudge").first().json.waChatId, phone_e164: $("Strip Think Tags & Validate Nudge").first().json.phoneE164, wa_message_id: String($("WAHA Send Follow-Up Text").first().json.id || ("fup_" + Date.now())), direction: "outbound", sent_by: "n8n", message_type: "text", body: $("Strip Think Tags & Validate Nudge").first().json.messageText, ai_intent: "FOLLOW_UP_" + $("Strip Think Tags & Validate Nudge").first().json.bumpNumber }) }}'),
+      options: { timeout: 15000 },
+    },
+  },
+});
+
+const incrementFollowupQuota = node({
+  type: 'n8n-nodes-base.httpRequest',
+  version: 4.2,
+  config: {
+    name: 'Increment Follow-Up Quota',
+    credentials: {
+      supabaseApi: { id: 'YWGgzgknbgRCXBaT', name: 'Supabase account' },
+    },
+    parameters: {
+      method: 'PATCH',
+      url: expr(SUPABASE_URL + '/rest/v1/design_waha_sessions?session_name=eq.{{ $("Strip Think Tags & Validate Nudge").first().json.sessionName }}'),
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'supabaseApi',
+      sendBody: true,
+      specifyBody: 'json',
+      jsonBody: expr('{{ JSON.stringify({ followups_today: Number($("Strip Think Tags & Validate Nudge").first().json.followupsToday || 0) + 1, last_outbound_at: new Date().toISOString(), updated_at: new Date().toISOString() }) }}'),
+      options: { timeout: 15000 },
+    },
+  },
+});
+
+const updateQueueFollowup = node({
+  type: 'n8n-nodes-base.googleSheets',
+  version: 4.7,
+  config: {
+    name: 'Update Follow-Up Status in Sheet',
+    credentials: {
+      googleSheetsOAuth2Api: { id: 'URTOlBkPVrJNy0UU', name: 'Google Sheets account' },
+    },
+    parameters: {
+      resource: 'sheet',
+      operation: 'update',
+      documentId: { __rl: true, mode: 'id', value: SHEET_ID },
+      sheetName: { __rl: true, mode: 'name', value: 'Autonomous Outreach Queue' },
+      columns: {
+        mappingMode: 'defineBelow',
+        matchingColumns: ['Lead #'],
+        value: {
+          'Lead #': expr('{{ $("Strip Think Tags & Validate Nudge").first().json.leadNum }}'),
+          'Outreach Status': expr('{{ $("Strip Think Tags & Validate Nudge").first().json.nextStatus }}'),
+          'Last Outbound At': expr('{{ new Date().toISOString() }}'),
+          'Follow-Up Count': expr('{{ String($("Strip Think Tags & Validate Nudge").first().json.bumpNumber) }}'),
+          'Next Follow-Up At': expr('{{ $("Strip Think Tags & Validate Nudge").first().json.nextAt }}'),
+        },
+        schema: [],
+      },
+      options: {},
+    },
+  },
+});
+
+export default workflow('design-outreach-02-followups', 'Design Outreach — 2. Autonomous Follow-Up Engine', { settings: { timezone: 'Africa/Lagos' } })
+  .add(hourlySchedule)
+  .to(readConfig)
+  .to(getActiveSessions)
+  .to(readQueue)
+  .to(pickDueFollowUp)
+  .to(
+    hasDueLead.onTrue(
+      draftFollowup
+        .to(cleanFollowupText)
+        .to(startTyping)
+        .to(waitTyping)
+        .to(sendFollowupText)
+        .to(stopTyping)
+        .to(logFollowupSupabase)
+        .to(incrementFollowupQuota)
+        .to(updateQueueFollowup)
+    )
+  );
