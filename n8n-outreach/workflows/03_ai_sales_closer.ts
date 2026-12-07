@@ -29,8 +29,8 @@ const eventType = String(evt.event || 'message');
 const p = evt.payload || evt;
 const session = String(evt.session || 'design');
 
-if (eventType !== 'message' && eventType !== 'message.any') {
-  return [{ json: { ignore: true, reason: 'Non-message event: ' + eventType } }];
+if (eventType !== 'message.any') {
+  return [{ json: { ignore: true, reason: 'Non-message.any event ignored: ' + eventType } }];
 }
 
 const from = String(p.from || '');
@@ -48,7 +48,7 @@ if (!body && !hasMedia) {
   return [{ json: { ignore: true, reason: 'Empty payload' } }];
 }
 
-const msgId = String(p.id || ('evt_' + Date.now()));
+const msgId = String((p.id && p.id._serialized) || p.id || ('evt_' + Date.now()));
 const isLid = chatId.endsWith('@lid');
 const rawDigits = isLid ? '' : chatId.split('@')[0].replace(/\\D+/g, '');
 
@@ -211,6 +211,12 @@ const lead = queue.find(r => {
 if (msg.fromMe) {
   if (!lead) {
     return [{ json: { action: 'IGNORE', reason: 'Manual personal chat from Balogun phone' } }];
+  }
+  const lastOutMs = lead['Last Outbound At'] ? Date.parse(String(lead['Last Outbound At'])) : 0;
+  const recentAutoSend = lastOutMs && (Date.now() - lastOutMs) < 25000;
+  const initialFlyerSend = String(lead['Outreach Status'] || '').trim() === 'Ready' && msg.hasMedia;
+  if (recentAutoSend || initialFlyerSend) {
+    return [{ json: { action: 'IGNORE', reason: 'Recent n8n-authored outbound (race guard)' } }];
   }
   const takeoverUntil = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
   return [{
@@ -652,7 +658,7 @@ const logAiReplySupabase = node({
           brand_name: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.brandName }}'),
           wa_chat_id: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.chatId }}'),
           phone_e164: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.phoneE164 }}'),
-          wa_message_id: expr('{{ String($("WAHA Send Balogun Reply").first().json.id || ("ai_" + Date.now())) }}'),
+          wa_message_id: expr('{{ String(($("WAHA Send Balogun Reply").first().json.id && $("WAHA Send Balogun Reply").first().json.id._serialized) || $("WAHA Send Balogun Reply").first().json.id || ("ai_" + Date.now())) }}'),
           direction: 'outbound',
           sent_by: 'n8n',
           message_type: 'text',

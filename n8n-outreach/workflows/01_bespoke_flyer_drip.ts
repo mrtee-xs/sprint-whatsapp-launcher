@@ -498,7 +498,7 @@ const logOutboundSupabase = node({
           brand_name: expr('{{ $("Evaluate Prior Chat History").first().json.brandName }}'),
           wa_chat_id: expr('{{ $("Evaluate Prior Chat History").first().json.waChatId }}'),
           phone_e164: expr('{{ $("Evaluate Prior Chat History").first().json.phoneE164 }}'),
-          wa_message_id: expr('{{ String($("WAHA Send Custom Flyer + Caption").first().json.id || ("out_" + Date.now())) }}'),
+          wa_message_id: expr('{{ String(($("WAHA Send Custom Flyer + Caption").first().json.id && $("WAHA Send Custom Flyer + Caption").first().json.id._serialized) || $("WAHA Send Custom Flyer + Caption").first().json.id || ("out_" + Date.now())) }}'),
           direction: 'outbound',
           sent_by: 'n8n',
           message_type: 'image',
