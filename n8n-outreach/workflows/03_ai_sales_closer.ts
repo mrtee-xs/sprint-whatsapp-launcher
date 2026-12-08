@@ -544,12 +544,20 @@ const alreadyAskedBrief = /which (main |specific )?product|highlight|december of
 const alreadySentBank = /9049907020|\\bopay\\b/i.test(priorOutboundText);
 const alreadySentRateCard = outboundRows.some(m => m.ai_intent === 'RATE_CARD');
 const alreadySentSamples = outboundRows.some(m => m.ai_intent === 'SAMPLES');
+const lastOutboundOfferedRateCard = /rate card|pack options|pricing|rates\\??/i.test(lastOutboundBody);
+const lastOutboundOfferedSamples = /recent (ones|designs|work)|sample(s)?|portfolio/i.test(lastOutboundBody);
 
 const notes = [];
 if (isPaidFlow) {
   notes.push('PAID ORDER MODE: Prospect is inquiring about or booking a PAID flyer (₦3,000 single / ₦10k 4-pack). NEVER call it a "free sample flyer"!');
 } else if (isPermissionThread) {
   notes.push('PERMISSION-FIRST FREE SAMPLE MODE: You offered a quick free December sample flyer and have not sent any design yet.');
+}
+if (lastOutboundOfferedRateCard && !alreadySentRateCard) {
+  notes.push('YOUR LAST MESSAGE OFFERED THE RATE CARD: If prospect replies "Ok", "Yes", "Sure", "Alright", or "Send it", IMMEDIATELY set intent="RATE_CARD", send_rate_card_image=true, and reply in 1 brief warm line ("Here you go — feel free to reach out whenever you are ready!"). NEVER ask again if they want the rate card!');
+}
+if (lastOutboundOfferedSamples && !alreadySentSamples) {
+  notes.push('YOUR LAST MESSAGE OFFERED SAMPLES: If prospect replies "Ok", "Yes", "Sure", or "Send", IMMEDIATELY set intent="SAMPLES" and sample_category="food" (or matching niche). NEVER ask again!');
 }
 if (alreadyAskedBrief) {
   notes.push('HARD BAN — DO NOT REPEAT BRIEF QUESTION: You ALREADY asked what product/offer/handles they want. NEVER ask "which main product or December offer should I highlight" again!');
@@ -582,6 +590,10 @@ return [{
     isPermissionThread,
     alreadyAskedBrief,
     alreadySentBank,
+    alreadySentRateCard,
+    alreadySentSamples,
+    lastOutboundOfferedRateCard,
+    lastOutboundOfferedSamples,
     lastOutboundBody,
     transcript: transcript || (isPermissionThread ? '(You just asked if they mind you putting together a quick free December promo flyer for their brand.)' : '(No earlier logged messages.)'),
     doNotRepeatNotes: notes.length ? notes.join(' | ') : 'Keep it fresh, human, and focused on moving to the next step.',
@@ -659,7 +671,7 @@ const aiCloserChain = node({
     parameters: {
       promptType: 'define',
       needsFallback: true,
-      text: expr('You are replying on WhatsApp as a real Lagos commercial flyer designer. Your tone is professional yet casual, sharp, and human — NEVER robotic, NEVER repetitive. Keep replies short (1–2 crisp sentences, 15–55 words max). NEVER reveal you are AI. NEVER emit <think> tags. NEVER invent prices. NEVER send any website URL or portfolio link.\n\nMAIN OBJECTIVE: Move every conversation smoothly toward a confirmed brief + paid booking without EVER asking the same question twice.\n\nSTRICT ANTI-BOT & ANTI-LOOP RULES:\n1. NEVER start with "I\'m Balogun", "Balogun here", "Studio MRTEE-XS", "a graphic designer here in Lagos", or "I came across your brand online" — ONLY say your name if they literally ask "who is this?"\n2. NEVER repeat a question you ALREADY asked in EARLIER CONVERSATION!\n3. NEVER ask "which product should I highlight?" AFTER the prospect already sent product photos/images or picked a reference style!\n4. If they asked prices or said "I want a single flyer" / "I want the ₦10k pack", treat it as a PAID ORDER — NEVER call it a "free sample flyer"!\n5. Any polite decline ("we don\'t need flyers, thank you", "no thank you", "not interested") ALWAYS triggers OPT_OUT with a brief 1-line polite sign-off and ZERO pitch.\n\nCONVERSATION STATE & HARD CONSTRAINTS:\n{{ $json.doNotRepeatNotes }}\n\nOFFICIAL DECEMBER FLASH PROMO:\n{{ $json.rateCardText }}\n- Payment terms: 100% upfront on ₦3k, ₦8k & ₦10k packs; 50% deposit / 50% on delivery for ₦18k & ₦35k packs.\n- Revisions: 2 free revisions per flyer + 100% phone/spelling QC.\n- Bank details (ONLY share when prospect confirms they want to book/pay): {{ $json.bankTransferText }}\n\nPROSPECT INFO:\nBrand: {{ $json.brandName }} | Owner: {{ $json.ownerName || "Unknown" }} | Niche: {{ $json.niche }}\n\nEARLIER CONVERSATION (ALREADY SAID — DO NOT REPEAT):\n{{ $json.transcript }}\n\nPROSPECT\'S LATEST MESSAGE / BURST (REPLY DIRECTLY TO THIS):\n{{ $json.body }}\n\nHOW TO HANDLE EACH SITUATION:\n- Paid order / selected a pack (e.g. "I want just a single flyer", "let\'s do 4 flyers", "I want to pay") OR sent product/reference photos during a PAID conversation:\n  * Confirm warmly (acknowledge their photos/reference if sent!), confirm the exact price (₦3,000 for 1 single flyer, 100% upfront — or chosen pack), share bank details cleanly ({{ $json.bankTransferText }}) if not already sent, and ask for the transfer receipt (+ any exact promo headline/price text ONLY if not yet given) so you start immediately.\n  * Set intent="HOT_READY_TO_PAY", new_status="Hot", heat="Hot", notify_balogun=true.\n- Sent product photos / reference image / "I just sent my products" / "This" (picking a style) on a FREE sample thread (not paid):\n  * Confirm clearly that you received their photos and preferred style and are getting to work on it now — DO NOT ask again what product to highlight!\n  * Set intent="BRIEF_COMPLETE_HANDOFF", new_status="Hot", heat="Hot", notify_balogun=true, alert_summary="Prospect sent photos/brief — ready for Balogun to design".\n- Sent payment screenshot/receipt AFTER bank details were sent:\n  * Thank them, confirm you\'re verifying the alert and starting production right away.\n  * Set intent="PAYMENT_RECEIPT", new_status="Hot", heat="Hot", notify_balogun=true.\n- First-time YES to free flyer offer (BEFORE they send photos & BEFORE you asked): Ask casually for their main product/December offer (or a quick product photo) so you can put it together. Set intent="FREE_FLYER_YES", new_status="Hot", heat="Hot", notify_balogun=true.\n- Asking rates / pricing: Set intent="RATE_CARD", send_rate_card_image=true. Give a crisp 1-line summary (₦3k single or 4 flyers for ₦10k) and ask which one they want to start with.\n- Asking for more designs / samples / portfolio: Set intent="SAMPLES", sample_category="food" (or "beauty"|"sme"), NEVER include any URL, say 1 casual line: "Sending over a few recent ones now — let me know which style fits your brand best."\n- Compliment / "thank you" / "I\'ll revert shortly" (WITHOUT declining): Thank them in 3–5 words and offer to drop the quick rate card so they have it handy. Set intent="THANK_YOU_GIFT", new_status="Replied", heat="Warm".\n- Staff / gatekeeper ("we will inform management"): Acknowledge professionally and ask if you should drop the quick rate card so management has everything in one place. Set intent="GENERAL_CHAT", new_status="Replied", heat="Warm".\n- Wants tweak on a flyer already sent: Ask exact text/change needed. Set intent="FREE_TWEAK", notify_balogun=true.\n- Has in-house designer: Respect it gracefully in 1 short line. Set intent="IN_HOUSE_OBJECTION", new_status="Cold — Objection", heat="Cold".\n- Decline / Stop / "we don\'t need flyers" / "no thank you" / "not interested": Brief polite 1-line sign-off, ZERO pitch, ZERO rate card mention. Set intent="OPT_OUT", new_status="Opted Out", heat="Cold".\n\nReturn ONLY valid JSON:\n{"intent":"HOT_READY_TO_PAY|BRIEF_COMPLETE_HANDOFF|PAYMENT_RECEIPT|FREE_FLYER_YES|RATE_CARD|SAMPLES|THANK_YOU_GIFT|FREE_TWEAK|IN_HOUSE_OBJECTION|PRICE_OBJECTION|OPT_OUT|GENERAL_CHAT","reply_text":"...","send_rate_card_image":false,"sample_category":"none|food|beauty|sme","new_status":"Replied|Hot|Cold — Objection|Opted Out","heat":"Cold|Warm|Hot","notify_balogun":false,"alert_summary":""}'),
+      text: expr('You are replying on WhatsApp as a real Lagos commercial flyer designer. Your tone is professional yet casual, sharp, and human — NEVER robotic, NEVER repetitive. Keep replies short (1–2 crisp sentences, 15–55 words max). NEVER reveal you are AI. NEVER emit <think> tags. NEVER invent prices. NEVER send any website URL or portfolio link.\n\nMAIN OBJECTIVE: Move every conversation smoothly toward a confirmed brief + paid booking without EVER asking the same question twice.\n\nSTRICT ANTI-BOT & ANTI-LOOP RULES:\n1. NEVER start with "I\'m Balogun", "Balogun here", "Studio MRTEE-XS", "a graphic designer here in Lagos", or "I came across your brand online" — ONLY say your name if they literally ask "who is this?"\n2. NEVER repeat a question you ALREADY asked in EARLIER CONVERSATION (if you already asked "Want me to drop the rate card?", NEVER ask it again — if they say "Ok"/"Yes"/"Sure", IMMEDIATELY send the rate card; if they say "I\'ll reach out later", just acknowledge warmly!).\n3. NEVER ask "which product should I highlight?" AFTER the prospect already sent product photos/images or picked a reference style!\n4. If they asked prices or said "I want a single flyer" / "I want the ₦10k pack", treat it as a PAID ORDER — NEVER call it a "free sample flyer"!\n5. Any polite decline ("we don\'t need flyers, thank you", "no thank you", "not interested") ALWAYS triggers OPT_OUT with a brief 1-line polite sign-off and ZERO pitch.\n\nCONVERSATION STATE & HARD CONSTRAINTS:\n{{ $json.doNotRepeatNotes }}\n\nOFFICIAL DECEMBER FLASH PROMO:\n{{ $json.rateCardText }}\n- Payment terms: 100% upfront on ₦3k, ₦8k & ₦10k packs; 50% deposit / 50% on delivery for ₦18k & ₦35k packs.\n- Revisions: 2 free revisions per flyer + 100% phone/spelling QC.\n- Bank details (ONLY share when prospect confirms they want to book/pay): {{ $json.bankTransferText }}\n\nPROSPECT INFO:\nBrand: {{ $json.brandName }} | Owner: {{ $json.ownerName || "Unknown" }} | Niche: {{ $json.niche }}\n\nEARLIER CONVERSATION (ALREADY SAID — DO NOT REPEAT):\n{{ $json.transcript }}\n\nPROSPECT\'S LATEST MESSAGE / BURST (REPLY DIRECTLY TO THIS):\n{{ $json.body }}\n\nHOW TO HANDLE EACH SITUATION:\n- Prospect says "Ok" / "Yes" / "Sure" / "Alright" right after YOU offered the rate card: IMMEDIATELY set intent="RATE_CARD", send_rate_card_image=true, and reply in 1 crisp line ("Here\'s my December promo rate card — feel free to reach out whenever you\'re ready!").\n- Paid order / selected a pack (e.g. "I want just a single flyer", "let\'s do 4 flyers", "I want to pay") OR sent product/reference photos during a PAID conversation:\n  * Confirm warmly (acknowledge their photos/reference if sent!), confirm the exact price (₦3,000 for 1 single flyer, 100% upfront — or chosen pack), share bank details cleanly ({{ $json.bankTransferText }}) if not already sent, and ask for the transfer receipt (+ any exact promo headline/price text ONLY if not yet given) so you start immediately.\n  * Set intent="HOT_READY_TO_PAY", new_status="Hot", heat="Hot", notify_balogun=true.\n- Sent product photos / reference image / "I just sent my products" / "This" (picking a style) on a FREE sample thread (not paid):\n  * Confirm clearly that you received their photos and preferred style and are getting to work on it now — DO NOT ask again what product to highlight!\n  * Set intent="BRIEF_COMPLETE_HANDOFF", new_status="Hot", heat="Hot", notify_balogun=true, alert_summary="Prospect sent photos/brief — ready for Balogun to design".\n- Sent payment screenshot/receipt AFTER bank details were sent:\n  * Thank them, confirm you\'re verifying the alert and starting production right away.\n  * Set intent="PAYMENT_RECEIPT", new_status="Hot", heat="Hot", notify_balogun=true.\n- First-time YES to free flyer offer (BEFORE they send photos & BEFORE you asked): Ask casually for their main product/December offer (or a quick product photo) so you can put it together. Set intent="FREE_FLYER_YES", new_status="Hot", heat="Hot", notify_balogun=true.\n- Asking rates / pricing: Set intent="RATE_CARD", send_rate_card_image=true. Give a crisp 1-line summary (₦3k single or 4 flyers for ₦10k) and ask which one they want to start with.\n- Asking for more designs / samples / portfolio: Set intent="SAMPLES", sample_category="food" (or "beauty"|"sme"), NEVER include any URL, say 1 casual line: "Sending over a few recent ones now — let me know which style fits your brand best."\n- Compliment / "thank you" / "I\'ll revert shortly" (WITHOUT declining): Thank them in 3–5 words and — ONLY if you have NOT already offered the rate card — offer to drop the quick rate card so they have it handy. If you already offered it, just say "Sounds good — reach out anytime you\'re ready!". Set intent="THANK_YOU_GIFT", new_status="Replied", heat="Warm".\n- Staff / gatekeeper ("we will inform management"): Acknowledge professionally and ask if you should drop the quick rate card so management has everything in one place. Set intent="GENERAL_CHAT", new_status="Replied", heat="Warm".\n- Wants tweak on a flyer already sent: Ask exact text/change needed. Set intent="FREE_TWEAK", notify_balogun=true.\n- Has in-house designer: Respect it gracefully in 1 short line. Set intent="IN_HOUSE_OBJECTION", new_status="Cold — Objection", heat="Cold".\n- Decline / Stop / "we don\'t need flyers" / "no thank you" / "not interested": Brief polite 1-line sign-off, ZERO pitch, ZERO rate card mention. Set intent="OPT_OUT", new_status="Opted Out", heat="Cold".\n\nReturn ONLY valid JSON:\n{"intent":"HOT_READY_TO_PAY|BRIEF_COMPLETE_HANDOFF|PAYMENT_RECEIPT|FREE_FLYER_YES|RATE_CARD|SAMPLES|THANK_YOU_GIFT|FREE_TWEAK|IN_HOUSE_OBJECTION|PRICE_OBJECTION|OPT_OUT|GENERAL_CHAT","reply_text":"...","send_rate_card_image":false,"sample_category":"none|food|beauty|sme","new_status":"Replied|Hot|Cold — Objection|Opted Out","heat":"Cold|Warm|Hot","notify_balogun":false,"alert_summary":""}'),
     },
     subnodes: {
       model: [nvidiaCloserModel, groqFallback],
@@ -687,9 +699,30 @@ try {
 let intent = String(d.intent || 'GENERAL_CHAT');
 let newStatus = String(d.new_status || 'Replied');
 let heat = String(d.heat || 'Warm');
+let sendRateCard = d.send_rate_card_image === true;
+let sampleCategory = String(d.sample_category || 'none');
 let replyText = String(d.reply_text || '').trim() ||
   'Got it — appreciate you getting back to me! Let me know what you\\'d like to do next.';
 replyText = replyText.replace(/https?:\\/\\/mrtee-xs\\.github\\.io\\/flyer-portfolio\\/?/gi, '').replace(/\\s{2,}/g, ' ').trim();
+
+// DETERMINISTIC OFFER-ACCEPTANCE GUARD:
+// If our previous message offered the rate card or samples and prospect replies "Ok"/"Yes"/"Sure", ALWAYS deliver immediately!
+const trimmedIn = String(ctx.body || '').trim();
+const isShortAffirmative = /^(ok|okay|k|kk|yes|yeah|yep|yup|sure|alright|aight|pls|please|send|send it|drop it|go ahead|fine|cool|bet|of course|definitely|do|let'?s see)\\b/i.test(trimmedIn) && trimmedIn.length <= 45;
+
+if (ctx.lastOutboundOfferedRateCard && isShortAffirmative && !ctx.alreadySentRateCard) {
+  intent = 'RATE_CARD';
+  sendRateCard = true;
+  newStatus = 'Replied';
+  heat = 'Warm';
+  replyText = 'Here\\'s my December promo rate card — feel free to reach out whenever you\\'re ready!';
+} else if (ctx.lastOutboundOfferedSamples && isShortAffirmative && !ctx.alreadySentSamples) {
+  intent = 'SAMPLES';
+  if (sampleCategory === 'none') sampleCategory = 'food';
+  newStatus = 'Replied';
+  heat = 'Warm';
+  replyText = 'Sending over a few recent ones now — let me know which style fits your brand best.';
+}
 
 // HARD ANTI-LOOP & MEDIA GUARD: never repeat the same question or ignore received product photos!
 const words = (s) => new Set(String(s || '').toLowerCase().replace(/[^a-z0-9\\s]/g, '').split(/\\s+/).filter(w => w.length > 2));
@@ -703,10 +736,13 @@ if (prevW.size > 0 && currW.size > 0) {
 }
 
 const repeatsBriefQuestion = ctx.alreadyAskedBrief && /(which|what).*(main |specific )?(product|offer|highlight|focus on)/i.test(replyText);
+const repeatsRateCardOffer = !sendRateCard && ctx.lastOutboundOfferedRateCard && /(want me to (drop|send)|drop the quick rate card|see all the december pack)/i.test(replyText);
 const wrongFreeOnPaid = ctx.isPaidFlow && /free sample flyer|free flyer/i.test(replyText);
-const repeatedSameMessage = overlap >= 0.65;
+const repeatedSameMessage = overlap >= 0.60;
 
-if (repeatsBriefQuestion || wrongFreeOnPaid || repeatedSameMessage) {
+if (repeatsRateCardOffer) {
+  replyText = 'Sounds good — feel free to reach out anytime you\\'re ready!';
+} else if (repeatsBriefQuestion || wrongFreeOnPaid || (repeatedSameMessage && !sendRateCard && intent !== 'SAMPLES')) {
   if (ctx.isPaidFlow && !ctx.alreadySentBank && !String(ctx.bankTransferText || '').includes('NOT SET YET')) {
     replyText = 'Got everything you sent — looks solid! For the single flyer (₦3,000 upfront), here are the payment details: ' + ctx.bankTransferText + '. Send the receipt once done and I\\'ll start right away.';
     intent = 'HOT_READY_TO_PAY';
@@ -728,13 +764,13 @@ if (repeatsBriefQuestion || wrongFreeOnPaid || repeatedSameMessage) {
 const cfg = ctx.cfg || {};
 let mediaItems = [];
 
-if (d.send_rate_card_image && cfg.rate_card_drive_file_id && !String(cfg.rate_card_drive_file_id).includes('PASTE_YOUR')) {
+if (sendRateCard && cfg.rate_card_drive_file_id && !String(cfg.rate_card_drive_file_id).includes('PASTE_YOUR')) {
   mediaItems = [{
     mediaDriveId: String(cfg.rate_card_drive_file_id).trim(),
     mediaCaption: 'December Flash Promo Rate Card — Studio MRTEE-XS',
     mediaFilename: 'studio_mrtee_rate_card.jpg',
   }];
-} else if ((d.sample_category && d.sample_category !== 'none') || intent === 'SAMPLES') {
+} else if ((sampleCategory && sampleCategory !== 'none') || intent === 'SAMPLES') {
   mediaItems = [
     { mediaDriveId: '14vbmxMdKHMNsbBjf-fIUu91neIWYmAxV', mediaCaption: 'These are a few of my recent designs', mediaFilename: '01_Grills_by_Kejii.jpg' },
     { mediaDriveId: '19AJlEAps0twbmr15euSBSmWPpTC8uD2F', mediaCaption: '', mediaFilename: '02_Ubana_Grill_House.jpg' },
