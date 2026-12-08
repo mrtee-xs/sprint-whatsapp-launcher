@@ -46,10 +46,43 @@ if (!chatId || chatId.endsWith('@g.us') || chatId.endsWith('@newsletter') || cha
   return [{ json: { ignore: true, reason: 'Group/channel/status ignored' } }];
 }
 
-const body = String(p.body || p.caption || '').trim();
+const rawText = String(p.body || p.caption || '').trim();
 const hasMedia = p.hasMedia === true;
-if (!body && !hasMedia) {
+if (!rawText && !hasMedia) {
   return [{ json: { ignore: true, reason: 'Empty payload' } }];
+}
+
+// SENSORY GROUNDING: Preserve quoted/replied-to message context (fixes blind replies like "This")
+const replyObj = (p.replyTo && typeof p.replyTo === 'object') ? p.replyTo : null;
+const quotedObj = (p._data && p._data.quotedMsg && typeof p._data.quotedMsg === 'object') ? p._data.quotedMsg : null;
+const hasQuote = Boolean(replyObj || quotedObj);
+const quotedBody = String(
+  (replyObj && replyObj.body) ||
+  (quotedObj && (quotedObj.caption || quotedObj.body)) ||
+  ''
+).trim();
+const quotedType = String(
+  (quotedObj && quotedObj.type) ||
+  (replyObj && replyObj._data && replyObj._data.type) ||
+  ''
+).toLowerCase();
+const quotedHasMedia = Boolean(
+  (replyObj && replyObj.hasMedia) ||
+  ['image', 'video', 'document', 'sticker'].includes(quotedType)
+);
+
+let baseBody = rawText || (hasMedia ? '[Sent photo/image]' : '');
+let normalizedBody = baseBody;
+if (hasQuote) {
+  let quotePrefix = '';
+  if (quotedHasMedia && quotedBody) {
+    quotePrefix = '[Replying to earlier image "' + quotedBody.slice(0, 110).replace(/\\s+/g, ' ') + '"] ';
+  } else if (quotedHasMedia) {
+    quotePrefix = '[Replying to an earlier image/design] ';
+  } else if (quotedBody) {
+    quotePrefix = '[Replying to: "' + quotedBody.slice(0, 110).replace(/\\s+/g, ' ') + '"] ';
+  }
+  normalizedBody = quotePrefix + baseBody;
 }
 
 const msgId = String((p.id && p.id._serialized) || p.id || ('evt_' + Date.now()));
@@ -65,8 +98,12 @@ return [{
     isLid,
     phoneE164: rawDigits,
     msgId,
-    body: body || (hasMedia ? '[Sent photo/image]' : ''),
+    rawText,
+    body: normalizedBody,
     hasMedia,
+    hasQuote,
+    quotedHasMedia,
+    quotedBody: quotedBody.slice(0, 200),
     pushName: String((p._data && p._data.notifyName) || p.pushName || ''),
   },
 }];`,
@@ -232,24 +269,26 @@ if (msg.fromMe) {
       phoneE164: phoneE164 || String(lead['Phone (E164)'] || ''),
       msgId: msg.msgId,
       body: msg.body,
+      hasMedia: msg.hasMedia,
       takeoverUntil,
     },
   }];
 }
 
 // Ignore automated WhatsApp Business welcome / away messages so our bot never argues with another auto-responder
-const autoGreetingRegex = /^(welcome to\\b|thank you for (contacting|checking in|messaging|reaching out|getting in touch)|thanks for (contacting|checking in|messaging|reaching out)|we are currently (away|closed|unavailable|offline)|this is an automated|please let us know how we can help|how (may|can) (we|i) (help|assist|be of service))/i;
-if (!msg.fromMe && !msg.hasMedia && autoGreetingRegex.test(msg.body.trim()) && msg.body.length <= 320) {
+const rawCheckText = String(msg.rawText || msg.body || '').trim();
+const autoGreetingRegex = /^(?:(?:hi|hello|hey)[!,.\\s]+)?(welcome to\\b|thank you for (contacting|checking in|messaging|reaching out|getting in touch|your message)|thanks for (contacting|checking in|messaging|reaching out)|we are currently (away|closed|unavailable|offline)|this is an automated|please let us know how we can help|how (may|can) (we|i) (help|assist|be of service))/i;
+if (!msg.fromMe && !msg.hasMedia && !msg.hasQuote && autoGreetingRegex.test(rawCheckText) && rawCheckText.length <= 360) {
   return [{ json: { action: 'IGNORE', reason: 'WhatsApp Business auto-greeting ignored' } }];
 }
 
-// PERSONAL CHAT SHIELD for inbound messages on main number 09169768208
-const designRegex = /\\b(flyer|flyers|poster|posters|design|designs|designer|graphic|graphics|rate|rates|price|pricing|promo|portfolio|menu|banner|balogun|mrtee|3k|3,000|10k|18k|35k)\\b/i;
+// PERSONAL CHAT SHIELD for inbound messages on main number
+const designRegex = /\\b(flyer|flyers|poster|posters|design|designs|designer|graphic|graphics|rate|rates|price|pricing|promo|portfolio|menu|banner|balogun|mrtee|3k|3,000|8k|8,000|10k|18k|35k)\\b/i;
 if (!lead && !designRegex.test(msg.body)) {
   return [{ json: { action: 'IGNORE', reason: 'Personal Chat Shield: unknown sender without design keywords' } }];
 }
 
-// Check if lead opted out or under active 24h human takeover
+// Check if lead opted out or under active 24h human takeover -> log passively to memory, DO NOT reply!
 if (lead) {
   const st = String(lead['Outreach Status'] || '').trim();
   const takeoverStr = String(lead['Human Takeover Until'] || '').trim();
@@ -264,6 +303,7 @@ if (lead) {
         phoneE164: phoneE164 || String(lead['Phone (E164)'] || ''),
         msgId: msg.msgId,
         body: msg.body,
+        hasMedia: msg.hasMedia,
         reason: takeoverActive ? 'Human takeover active' : 'Lead opted out',
         notifyEmail: cfg.hot_lead_notify_email || 'balogunjoshuaolamiku@gmail.com',
       },
@@ -276,6 +316,8 @@ return [{
     action: 'AI_REPLY',
     isKnownLead: !!lead,
     hasDriveFile: lead ? Boolean(String(lead['Drive File ID'] || '').trim()) : false,
+    prevLastOutboundAt: lead ? String(lead['Last Outbound At'] || '') : '',
+    prevOutreachStatus: lead ? String(lead['Outreach Status'] || '') : '',
     leadNum: lead ? String(lead['Lead #']) : '',
     brandName: lead ? String(lead['Brand Name']) : (msg.pushName || 'New Design Prospect'),
     ownerName: lead ? String(lead['Owner Name'] || '') : (msg.pushName || ''),
@@ -285,8 +327,12 @@ return [{
     waLid: msg.isLid ? msg.chatId : (lead ? String(lead['WA LID'] || '') : ''),
     phoneE164: phoneE164 || (lead ? String(lead['Phone (E164)'] || '') : '') || msg.chatId,
     msgId: msg.msgId,
+    rawText: msg.rawText,
     body: msg.body,
     hasMedia: msg.hasMedia,
+    hasQuote: msg.hasQuote,
+    quotedHasMedia: msg.quotedHasMedia,
+    quotedBody: msg.quotedBody,
     cfg,
   },
 }];`,
@@ -347,6 +393,50 @@ const saveHumanTakeoverSheet = node({
   },
 });
 
+// Log Balogun's manual phone replies into design_messages so AI never suffers memory amnesia when resuming after 24h
+const logHumanTakeoverMessage = node({
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
+  config: {
+    name: 'Log Manual Human Reply (Data Table)',
+    parameters: {
+      resource: 'row',
+      operation: 'insert',
+      dataTableId: { __rl: true, mode: 'id', value: MESSAGES_TABLE_ID },
+      columns: {
+        mappingMode: 'defineBelow',
+        value: {
+          lead_num: expr('{{ String($("Personal Chat Shield, Takeover Check & Lead Match").first().json.leadNum || "") }}'),
+          brand_name: expr('{{ $("Personal Chat Shield, Takeover Check & Lead Match").first().json.brandName }}'),
+          wa_chat_id: expr('{{ $("Personal Chat Shield, Takeover Check & Lead Match").first().json.chatId }}'),
+          phone_e164: expr('{{ $("Personal Chat Shield, Takeover Check & Lead Match").first().json.phoneE164 }}'),
+          wa_message_id: expr('{{ $("Personal Chat Shield, Takeover Check & Lead Match").first().json.msgId }}'),
+          direction: 'outbound',
+          sent_by: 'human',
+          message_type: expr('{{ $("Personal Chat Shield, Takeover Check & Lead Match").first().json.hasMedia ? "image" : "text" }}'),
+          body: expr('{{ $("Personal Chat Shield, Takeover Check & Lead Match").first().json.body }}'),
+          media_file_id: '',
+          ai_intent: 'HUMAN_MANUAL',
+        },
+        schema: [
+          { id: 'lead_num', displayName: 'lead_num', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'brand_name', displayName: 'brand_name', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_chat_id', displayName: 'wa_chat_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'phone_e164', displayName: 'phone_e164', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_message_id', displayName: 'wa_message_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'direction', displayName: 'direction', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'sent_by', displayName: 'sent_by', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'message_type', displayName: 'message_type', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'body', displayName: 'body', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'media_file_id', displayName: 'media_file_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'ai_intent', displayName: 'ai_intent', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
+      },
+    },
+    onError: 'continueRegularOutput',
+  },
+});
+
 const shouldAiReply = ifElse({
   version: 2.2,
   config: {
@@ -365,6 +455,70 @@ const shouldAiReply = ifElse({
         combinator: 'and',
       },
     },
+  },
+});
+
+const isLogOnlyGate = ifElse({
+  version: 2.2,
+  config: {
+    name: 'Log Passive Inbound (Takeover/Opt-Out)?',
+    parameters: {
+      conditions: {
+        options: { caseSensitive: true, typeValidation: 'loose' },
+        conditions: [
+          {
+            id: 'log-only',
+            leftValue: expr('{{ $json.action }}'),
+            rightValue: 'LOG_ONLY_NOTIFY',
+            operator: { type: 'string', operation: 'equals' },
+          },
+        ],
+        combinator: 'and',
+      },
+    },
+  },
+});
+
+const logPassiveInbound = node({
+  type: 'n8n-nodes-base.dataTable',
+  version: 1.1,
+  config: {
+    name: 'Log Passive Inbound Message (Data Table)',
+    parameters: {
+      resource: 'row',
+      operation: 'insert',
+      dataTableId: { __rl: true, mode: 'id', value: MESSAGES_TABLE_ID },
+      columns: {
+        mappingMode: 'defineBelow',
+        value: {
+          lead_num: expr('{{ String($json.leadNum || "") }}'),
+          brand_name: expr('{{ $json.brandName }}'),
+          wa_chat_id: expr('{{ $json.chatId }}'),
+          phone_e164: expr('{{ $json.phoneE164 }}'),
+          wa_message_id: expr('{{ $json.msgId }}'),
+          direction: 'inbound',
+          sent_by: 'lead',
+          message_type: expr('{{ $json.hasMedia ? "image" : "text" }}'),
+          body: expr('{{ $json.body }}'),
+          media_file_id: '',
+          ai_intent: 'INBOUND_PASSIVE',
+        },
+        schema: [
+          { id: 'lead_num', displayName: 'lead_num', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'brand_name', displayName: 'brand_name', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_chat_id', displayName: 'wa_chat_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'phone_e164', displayName: 'phone_e164', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'wa_message_id', displayName: 'wa_message_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'direction', displayName: 'direction', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'sent_by', displayName: 'sent_by', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'message_type', displayName: 'message_type', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'body', displayName: 'body', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'media_file_id', displayName: 'media_file_id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'ai_intent', displayName: 'ai_intent', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+        ],
+      },
+    },
+    onError: 'continueRegularOutput',
   },
 });
 
@@ -482,6 +636,7 @@ if (!isBurstWinner) {
     json: {
       ...ctx,
       isBurstWinner: false,
+      routeMode: 'SKIP',
       skipReason: alreadyRepliedAfter ? 'Already replied after this message' : 'Superseded by newer message in burst',
     },
   }];
@@ -493,39 +648,47 @@ const currentBurstRows = histRows.filter(m => m.direction === 'inbound' && Numbe
 const priorRows = histRows.filter(m => !(m.direction === 'inbound' && Number(m.id || 0) > lastOutId));
 
 let burstImageCount = 0;
+let burstHasQuoteToImage = Boolean(ctx.hasQuote && ctx.quotedHasMedia);
 const burstTexts = [];
+const plainBurstTexts = [];
 for (const m of currentBurstRows) {
   const b = String(m.body || '').trim();
   const isImg = m.message_type === 'image' || b === '[Sent photo/image]' || b === '[Sent media/payment screenshot]';
   if (isImg) burstImageCount += 1;
+  if (/^\\[Replying to (an )?earlier image/i.test(b)) burstHasQuoteToImage = true;
   if (b && b !== '[Sent photo/image]' && b !== '[Sent media/payment screenshot]') {
     burstTexts.push(b);
+    const stripped = b.replace(/^\\[Replying to [^\\]]+\\]\\s*/i, '').trim();
+    if (stripped && stripped !== '[Sent photo/image]') plainBurstTexts.push(stripped);
   }
 }
 if (!currentBurstRows.length) {
   if (ctx.hasMedia) burstImageCount = 1;
   if (ctx.body && ctx.body !== '[Sent photo/image]') burstTexts.push(ctx.body);
+  if (ctx.rawText) plainBurstTexts.push(ctx.rawText);
 }
 
+const rawBurstText = plainBurstTexts.join('\\n').trim();
 let latestBurstText = burstTexts.join('\\n');
 if (burstImageCount > 0) {
-  const imgNote = '[Prospect just sent ' + burstImageCount + (burstImageCount === 1 ? ' image/photo' : ' images/photos') + ']';
+  const imgNote = '[Prospect sent ' + burstImageCount + (burstImageCount === 1 ? ' image/photo' : ' images/photos') + ']';
   latestBurstText = latestBurstText ? (latestBurstText + '\\n' + imgNote) : imgNote;
 }
 if (!latestBurstText) latestBurstText = ctx.body;
 
-// Deduplicate consecutive identical prior outbound spam rows so prompt stays clean
+// Deduplicate consecutive identical prior outbound rows so LLM context stays crisp
 const cleanPriorRows = [];
 for (const m of priorRows) {
   const prev = cleanPriorRows[cleanPriorRows.length - 1];
   if (prev && prev.direction === m.direction && String(prev.body) === String(m.body)) continue;
   cleanPriorRows.push(m);
 }
-const transcript = cleanPriorRows.slice(-14).map(m => (m.direction === 'inbound' ? 'PROSPECT: ' : 'YOU: ') + m.body).join('\\n');
+const transcript = cleanPriorRows.slice(-12).map(m => (m.direction === 'inbound' ? 'PROSPECT: ' : 'YOU: ') + m.body).join('\\n');
 
 const priorOutboundText = outboundRows.map(m => String(m.body || '')).join(' ');
 const allInboundText = inboundRows.map(m => String(m.body || '')).join(' ') + ' ' + latestBurstText;
 const lastOutboundBody = latestOutbound ? String(latestOutbound.body || '') : '';
+const last3Outbounds = outboundRows.slice(-3).map(m => String(m.body || '')).filter(Boolean);
 
 const inboundImagesTotal = histRows.filter(m =>
   m.direction === 'inbound' &&
@@ -534,7 +697,7 @@ const inboundImagesTotal = histRows.filter(m =>
 
 const isPaidFlow =
   outboundRows.some(m => m.ai_intent === 'RATE_CARD' || m.ai_intent === 'HOT_READY_TO_PAY') ||
-  /\\b(charge|price|cost|single flyer|one flyer|1 flyer|starter pack|growth pack|campaign pack|3k|3,000|10k|18k|35k|account|bank|transfer|pay|payment|book|patronize)\\b/i.test(allInboundText);
+  /\\b(charge|price|cost|single flyer|one flyer|1 flyer|starter pack|growth pack|campaign pack|menu|price list|3k|3,000|8k|8,000|10k|10,000|18k|18,000|35k|35,000|account|acct|bank|transfer|pay|payment|book|patronize)\\b/i.test(allInboundText);
 
 const isPermissionThread = !isPaidFlow && (
   outboundRows.some(m => m.ai_intent === 'COLD_PERMISSION_OFFER') || (ctx.isKnownLead && !ctx.hasDriveFile)
@@ -544,46 +707,202 @@ const alreadyAskedBrief = /which (main |specific )?product|highlight|december of
 const alreadySentBank = /9049907020|\\bopay\\b/i.test(priorOutboundText);
 const alreadySentRateCard = outboundRows.some(m => m.ai_intent === 'RATE_CARD');
 const alreadySentSamples = outboundRows.some(m => m.ai_intent === 'SAMPLES');
-const lastOutboundOfferedRateCard = /rate card|pack options|pricing|rates\\??/i.test(lastOutboundBody);
-const lastOutboundOfferedSamples = /recent (ones|designs|work)|sample(s)?|portfolio/i.test(lastOutboundBody);
 
-const notes = [];
-if (isPaidFlow) {
-  notes.push('PAID ORDER MODE: Prospect is inquiring about or booking a PAID flyer (₦3,000 single / ₦10k 4-pack). NEVER call it a "free sample flyer"!');
-} else if (isPermissionThread) {
-  notes.push('PERMISSION-FIRST FREE SAMPLE MODE: You offered a quick free December sample flyer and have not sent any design yet.');
-}
-if (lastOutboundOfferedRateCard && !alreadySentRateCard) {
-  notes.push('YOUR LAST MESSAGE OFFERED THE RATE CARD: If prospect replies "Ok", "Yes", "Sure", "Alright", or "Send it", IMMEDIATELY set intent="RATE_CARD", send_rate_card_image=true, and reply in 1 brief warm line ("Here you go — feel free to reach out whenever you are ready!"). NEVER ask again if they want the rate card!');
-}
-if (lastOutboundOfferedSamples && !alreadySentSamples) {
-  notes.push('YOUR LAST MESSAGE OFFERED SAMPLES: If prospect replies "Ok", "Yes", "Sure", or "Send", IMMEDIATELY set intent="SAMPLES" and sample_category="food" (or matching niche). NEVER ask again!');
-}
-if (alreadyAskedBrief) {
-  notes.push('HARD BAN — DO NOT REPEAT BRIEF QUESTION: You ALREADY asked what product/offer/handles they want. NEVER ask "which main product or December offer should I highlight" again!');
-}
-if (inboundImagesTotal > 0) {
-  notes.push('MEDIA ALREADY RECEIVED: Prospect has sent ' + inboundImagesTotal + ' image(s) total (' + burstImageCount + ' in this message). Acknowledge receiving their photos/reference — NEVER ask again for products!');
-}
-if (isPaidFlow && !alreadySentBank) {
-  notes.push('CLOSING ACTION: If they chose a pack/single flyer or sent their photos/reference, send OPay bank details clearly and ask for the transfer receipt so production starts immediately.');
-}
-if (alreadySentBank) {
-  notes.push('BANK DETAILS ALREADY SENT: Do NOT resend account details unless they ask. If they sent an image/receipt now, confirm you are verifying the alert and starting right away.');
-}
-if (/balogun|mrtee/i.test(priorOutboundText)) notes.push('DO NOT introduce yourself again.');
-if (/3,000|3k|₦3/i.test(priorOutboundText) && !isPaidFlow) notes.push('You already mentioned ₦3,000 — do not repeat it unless confirming a paid order.');
-if (alreadySentRateCard) notes.push('Rate card image ALREADY sent — do not resend unless asked.');
-if (alreadySentSamples) notes.push('Sample designs ALREADY sent — do not resend unless asked.');
+// Tight offer-detection regexes (never false-fire on "free sample flyer" or passive "₦3,000 each" mentions!)
+const lastOutboundOfferedRateCard = /(want me to|like me to|should i|would you like).*(rate card|pack options|pricing|rates)|drop the quick rate card|see my rate card/i.test(lastOutboundBody);
+const lastOutboundOfferedSamples = !/free (sample )?flyer/i.test(lastOutboundBody) &&
+  /(want to see|like to see|send|drop|share).*(recent (ones|designs|work)|past (work|designs)|samples|portfolio)/i.test(lastOutboundBody);
 
-const bankDetails = String((ctx.cfg && ctx.cfg.bank_transfer_details) || '');
-const bankReady = bankDetails && !bankDetails.includes('PASTE_YOUR_BANK');
+// Detect explicit chosen pack from prospect messages
+let selectedPack = null;
+const packSearch = rawBurstText + ' ' + inboundRows.slice(-4).map(m => String(m.body || '')).join(' ');
+if (/\\b(campaign pack|14 flyers|10\\s*\\+\\s*4|35k|35,000)\\b/i.test(packSearch)) {
+  selectedPack = { name: 'Campaign Pack (14 flyers)', price: '₦35,000 (50% deposit = ₦17,500 upfront)' };
+} else if (/\\b(growth pack|7 flyers|5\\s*\\+\\s*2|18k|18,000)\\b/i.test(packSearch)) {
+  selectedPack = { name: 'Growth Pack (7 flyers)', price: '₦18,000 (50% deposit = ₦9,000 upfront)' };
+} else if (/\\b(starter pack|4 flyers|3\\s*\\+\\s*1|10k|10,000)\\b/i.test(packSearch)) {
+  selectedPack = { name: 'Starter Pack (4 flyers)', price: '₦10,000 upfront' };
+} else if (/\\b(menu|price list|8k|8,000)\\b/i.test(packSearch)) {
+  selectedPack = { name: 'Menu / Price List Design', price: '₦8,000 upfront' };
+} else if (/\\b(single flyer|just a (single )?flyer|one flyer|1 flyer|3k|3,000)\\b/i.test(packSearch)) {
+  selectedPack = { name: 'Single Flyer', price: '₦3,000 upfront' };
+}
+
+const bankDetails = String((ctx.cfg && ctx.cfg.bank_transfer_details) || '').trim();
+const bankReady = Boolean(bankDetails && !bankDetails.includes('PASTE_YOUR_BANK'));
+const cleanBrand = String(ctx.brandName || 'your brand').replace(/\\s*\\([^)]*\\)\\s*/g, '').trim() || 'your brand';
+
+// ============================================================================
+// FIRST-PRINCIPLES DETERMINISTIC PRE-LLM ROUTER (0% HALLUCINATION ZONE)
+// Deterministic business states NEVER touch a probabilistic LLM.
+// ============================================================================
+let routeMode = 'CALL_LLM';
+let deterministicDecision = null;
+
+const trimmedRaw = rawBurstText.trim();
+const nonEmptyLines = trimmedRaw.split(/\\n+/).map(s => s.trim()).filter(Boolean);
+const lastLine = nonEmptyLines.length ? nonEmptyLines[nonEmptyLines.length - 1] : '';
+
+// PRIORITY 1: Frustration, anger, bot accusation, Pidgin pushback, or repetition complaint -> SILENT ESCALATE (ZERO msg sent + 24h pause + urgent alert)
+const frustrationRegex = /\\b(mumu|fool|foolish|stupid|idiot|crazy|mad|nonsense|rubbish|scam|scammer|fraud|spam|spamming|bot|robot|automated|annoying|disturb|disturbing|harass|leave me alone|block you|report you|what is wrong with you|are you okay|are you alright)\\b|you don see|you dey craze|no be you|already sent|i just (sent|my) (my )?(product|products|photo|photos|pic|pics|image|images)|same (thing|question|message)|why (are you|do you) (still|keep)|stop (asking|sending|messaging|repeating)/i;
+
+// PRIORITY 2: Clear opt-out / polite decline -> DETERMINISTIC polite close (NO pitch, NO rate card)
+const clearOptOutRegex = /\\b(we |i )?(don'?t|do not|no longer) (need|want) (any )?(flyer|flyers|poster|posters|design|designs|graphic|graphics|this|your service)\\b|(?:^|\\n)\\s*(no\\s+thank(s|\\s+you)|not\\s+interested|no\\s+need|no\\s+please|stop|unsubscribe|remove me|don'?t message|do not message|please stop)\\b/i;
+const asksPricingOrSamples = /rate|price|pricing|how much|charge|sample|portfolio/i.test(trimmedRaw);
+
+// PRIORITY 3: Short affirmative right after rate card / samples offer
+const shortAffirmativeRegex = /^(ok|okay|k|kk|yes|yeah|yep|yup|sure|alright|aight|pls|please|send|send it|drop it|go ahead|fine|cool|bet|of course|definitely|do|let'?s see|oya|abeg)\\b/i;
+const isShortAffirmative = trimmedRaw.length > 0 && trimmedRaw.length <= 45 &&
+  (shortAffirmativeRegex.test(trimmedRaw) || (nonEmptyLines.length <= 2 && shortAffirmativeRegex.test(lastLine)));
+
+// PRIORITY 5: Explicit bank / payment account request
+const asksBankDetailsRegex = /\\b(send|drop|give|what is|share|your)\\b.*\\b(account|acct|bank|opay|payment detail|transfer detail)\\b|\\baccount (number|details?)\\b|\\bopay\\b.*\\b(number|account|details?)\\b/i;
+
+if (frustrationRegex.test(trimmedRaw)) {
+  routeMode = 'SILENT_ESCALATE';
+  deterministicDecision = {
+    shouldSendReply: false,
+    intent: 'ESCALATE_FRUSTRATED',
+    replyText: '',
+    sendRateCard: false,
+    sampleCategory: 'none',
+    newStatus: 'Hot',
+    heat: 'Hot',
+    autoTakeoverUntil: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+    notifyBalogun: true,
+    alertSummary: 'URGENT: Prospect frustrated/pushing back — AI stayed SILENT & paused 24h. Step in manually now.',
+  };
+} else if (clearOptOutRegex.test(trimmedRaw) && !asksPricingOrSamples && burstImageCount === 0) {
+  routeMode = 'DETERMINISTIC_REPLY';
+  deterministicDecision = {
+    shouldSendReply: true,
+    intent: 'OPT_OUT',
+    replyText: 'No problem at all — wishing ' + cleanBrand + ' great sales this December!',
+    sendRateCard: false,
+    sampleCategory: 'none',
+    newStatus: 'Opted Out',
+    heat: 'Cold',
+    autoTakeoverUntil: '',
+    notifyBalogun: false,
+    alertSummary: '',
+  };
+} else if (lastOutboundOfferedRateCard && isShortAffirmative && !alreadySentRateCard && burstImageCount === 0) {
+  routeMode = 'DETERMINISTIC_REPLY';
+  deterministicDecision = {
+    shouldSendReply: true,
+    intent: 'RATE_CARD',
+    replyText: "Here's my December promo rate card — feel free to reach out whenever you're ready!",
+    sendRateCard: true,
+    sampleCategory: 'none',
+    newStatus: 'Replied',
+    heat: 'Warm',
+    autoTakeoverUntil: '',
+    notifyBalogun: false,
+    alertSummary: '',
+  };
+} else if (lastOutboundOfferedSamples && isShortAffirmative && !alreadySentSamples && burstImageCount === 0) {
+  routeMode = 'DETERMINISTIC_REPLY';
+  deterministicDecision = {
+    shouldSendReply: true,
+    intent: 'SAMPLES',
+    replyText: 'Sending over a few recent ones now — let me know which style fits your brand best.',
+    sendRateCard: false,
+    sampleCategory: 'food',
+    newStatus: 'Replied',
+    heat: 'Warm',
+    autoTakeoverUntil: '',
+    notifyBalogun: false,
+    alertSummary: '',
+  };
+} else if (burstImageCount > 0 || (burstHasQuoteToImage && trimmedRaw.length <= 45)) {
+  // SENSORY BOUNDARY: AI cannot see images -> handle 100% deterministically & truthfully, ZERO visual guessing!
+  routeMode = 'DETERMINISTIC_REPLY';
+  if (alreadySentBank && burstImageCount > 0) {
+    deterministicDecision = {
+      shouldSendReply: true,
+      intent: 'PAYMENT_RECEIPT',
+      replyText: 'Got it, thank you! Reviewing what you sent right now and will get back to you shortly.',
+      sendRateCard: false,
+      sampleCategory: 'none',
+      newStatus: 'Hot',
+      heat: 'Hot',
+      autoTakeoverUntil: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+      notifyBalogun: true,
+      alertSummary: 'Prospect sent ' + burstImageCount + ' image(s) AFTER bank details (likely payment receipt or extra assets). AI paused 24h.',
+    };
+  } else if (isPaidFlow && !alreadySentBank && bankReady) {
+    const packLine = selectedPack
+      ? ('For the ' + selectedPack.name + ' (' + selectedPack.price + '), here are the payment details: ' + bankDetails + ". Drop the receipt once sent and I'll get straight to work.")
+      : ('Here are the payment details whenever you are ready to lock it in (₦3,000 single flyer or ₦10,000 for 4 flyers): ' + bankDetails + '. Drop the receipt once sent!');
+    deterministicDecision = {
+      shouldSendReply: true,
+      intent: 'HOT_READY_TO_PAY',
+      replyText: 'Got what you sent — thank you! ' + packLine,
+      sendRateCard: false,
+      sampleCategory: 'none',
+      newStatus: 'Hot',
+      heat: 'Hot',
+      autoTakeoverUntil: '',
+      notifyBalogun: true,
+      alertSummary: 'PAID LEAD sent ' + (burstImageCount > 0 ? (burstImageCount + ' photo(s)') : 'quoted style pick') + ' — OPay details sent automatically!',
+    };
+  } else {
+    deterministicDecision = {
+      shouldSendReply: true,
+      intent: 'BRIEF_COMPLETE_HANDOFF',
+      replyText: 'Got everything you sent — thank you! I have what I need now and will get back to you shortly.',
+      sendRateCard: false,
+      sampleCategory: 'none',
+      newStatus: 'Hot',
+      heat: 'Hot',
+      autoTakeoverUntil: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+      notifyBalogun: true,
+      alertSummary: 'Prospect sent ' + (burstImageCount > 0 ? (burstImageCount + ' product/reference photo(s)') : 'quoted style reference') + ' — ready for Balogun to design! AI paused 24h.',
+    };
+  }
+} else if (asksBankDetailsRegex.test(trimmedRaw) && bankReady) {
+  routeMode = 'DETERMINISTIC_REPLY';
+  deterministicDecision = {
+    shouldSendReply: true,
+    intent: 'HOT_READY_TO_PAY',
+    replyText: 'Here are the payment details: ' + bankDetails + ". Drop the receipt once sent and I'll get straight to work!",
+    sendRateCard: false,
+    sampleCategory: 'none',
+    newStatus: 'Hot',
+    heat: 'Hot',
+    autoTakeoverUntil: '',
+    notifyBalogun: true,
+    alertSummary: 'Prospect explicitly asked for bank/OPay payment details — sent deterministically.',
+  };
+}
+
+// Compute crisp single-value STAGE + compact factual state for LLM (cuts prompt bloat by >60%)
+let stage = 'INBOUND_INQUIRY';
+if (alreadySentBank) stage = 'PAID_AWAITING_RECEIPT';
+else if (isPaidFlow) stage = 'PAID_ORDER_ACTIVE';
+else if (isPermissionThread && alreadyAskedBrief) stage = 'FREE_SAMPLE_BRIEF_ASKED';
+else if (isPermissionThread) stage = 'COLD_PERMISSION_SENT';
+else if (ctx.hasDriveFile) stage = 'POST_BESPOKE_FLYER';
+
+const factsList = [];
+factsList.push('STAGE=' + stage);
+if (selectedPack) factsList.push('CHOSEN_PACK=' + selectedPack.name + ' (' + selectedPack.price + ')');
+if (alreadyAskedBrief) factsList.push('BRIEF_ALREADY_ASKED=true (DO NOT ask what product/offer to highlight again)');
+if (alreadySentRateCard) factsList.push('RATE_CARD_ALREADY_SENT=true (do not resend unless asked)');
+if (alreadySentSamples) factsList.push('SAMPLES_ALREADY_SENT=true (do not resend unless asked)');
+if (alreadySentBank) factsList.push('BANK_ALREADY_SENT=true (do not resend unless asked)');
+if (inboundImagesTotal > 0) factsList.push('IMAGES_RECEIVED_TOTAL=' + inboundImagesTotal + ' (you CANNOT view images; never claim to see details inside photos)');
+if (lastOutboundOfferedRateCard && !alreadySentRateCard) factsList.push('LAST_MSG_OFFERED_RATE_CARD=true (do not offer it again)');
 
 return [{
   json: {
     ...ctx,
     isBurstWinner: true,
+    routeMode,
+    deterministicDecision,
+    stage,
     body: latestBurstText,
+    rawBurstText,
     burstImageCount,
     inboundImagesTotal,
     isPaidFlow,
@@ -595,11 +914,12 @@ return [{
     lastOutboundOfferedRateCard,
     lastOutboundOfferedSamples,
     lastOutboundBody,
-    transcript: transcript || (isPermissionThread ? '(You just asked if they mind you putting together a quick free December promo flyer for their brand.)' : '(No earlier logged messages.)'),
-    doNotRepeatNotes: notes.length ? notes.join(' | ') : 'Keep it fresh, human, and focused on moving to the next step.',
-    portfolioUrl: (ctx.cfg && ctx.cfg.portfolio_url) || 'https://mrtee-xs.github.io/flyer-portfolio/',
-    rateCardText: (ctx.cfg && ctx.cfg.promo_rate_card_text) || 'Single ₦3,000 | 3+1 FREE (4 flyers) ₦10,000 | 5+2 FREE (7 flyers) ₦18,000 | 10+4 FREE (14 flyers) ₦35,000 | Menu ₦8,000',
-    bankTransferText: bankReady ? bankDetails : '[NOT SET YET — tell prospect you will send account details in a moment and set notify_balogun=true]',
+    last3Outbounds,
+    selectedPack,
+    transcript: transcript || (isPermissionThread ? '(You asked if they mind you making a quick free December promo flyer for their brand.)' : '(No earlier messages.)'),
+    stateSummary: factsList.join('\\n'),
+    rateCardText: (ctx.cfg && ctx.cfg.promo_rate_card_text) || 'Single Flyer: ₦3,000 (reg ₦7k) | Starter Pack (3+1 FREE = 4 flyers): ₦10,000 | Growth Pack (5+2 FREE = 7 flyers): ₦18,000 (50% deposit) | Campaign Pack (10+4 FREE = 14 flyers): ₦35,000 (50% deposit) | Menu / Price List: ₦8,000',
+    bankTransferText: bankReady ? bankDetails : '[NOT_SET]',
   },
 }];`,
     },
@@ -627,6 +947,28 @@ const isBurstWinnerGate = ifElse({
   },
 });
 
+const needsLlmGate = ifElse({
+  version: 2.2,
+  config: {
+    name: 'Needs LLM Call?',
+    parameters: {
+      conditions: {
+        options: { caseSensitive: true, typeValidation: 'loose' },
+        conditions: [
+          {
+            id: 'call-llm',
+            leftValue: expr('{{ $json.routeMode }}'),
+            rightValue: 'CALL_LLM',
+            operator: { type: 'string', operation: 'equals' },
+          },
+        ],
+        combinator: 'and',
+      },
+    },
+  },
+});
+
+// Upgraded from 4B edge SLM (nemotron-3.5-bolt-e4b) -> 120B/12B flagship Nemotron 3.5 Super + low temperature (0.15)
 const nvidiaCloserModel = languageModel({
   type: '@n8n/n8n-nodes-langchain.lmChatNvidia',
   version: 1,
@@ -636,16 +978,18 @@ const nvidiaCloserModel = languageModel({
       nvidiaApi: { id: 'T7JSFgWCwbFGcz8y', name: 'NVIDIA Nemotron account' },
     },
     parameters: {
-      model: expr('{{ "nvidia/nemotron-3.5-bolt-e4b" }}'),
+      model: expr('{{ "nvidia/nemotron-3.5-super-vl-120b-a12b" }}'),
       options: {
-        temperature: 0.45,
-        topP: 0.95,
+        temperature: 0.15,
         maxTokens: 3072,
+        timeout: 25000,
+        maxRetries: 1,
       },
     },
   },
 });
 
+// Upgraded fallback from flash-lite -> full Gemini 3 Flash Preview at temperature 0.15
 const groqFallback = languageModel({
   type: '@n8n/n8n-nodes-langchain.lmChatGoogleGemini',
   version: 1.1,
@@ -655,9 +999,10 @@ const groqFallback = languageModel({
       googlePalmApi: { id: 'jay7Bd52IkhpiXCs', name: 'Google Gemini(PaLM) Api account' },
     },
     parameters: {
-      modelName: 'models/gemini-3.1-flash-lite',
+      modelName: 'models/gemini-3-flash-preview',
       options: {
-        temperature: 0.4,
+        temperature: 0.15,
+        maxOutputTokens: 1024,
       },
     },
   },
@@ -671,7 +1016,38 @@ const aiCloserChain = node({
     parameters: {
       promptType: 'define',
       needsFallback: true,
-      text: expr('You are replying on WhatsApp as a real Lagos commercial flyer designer. Your tone is professional yet casual, sharp, and human — NEVER robotic, NEVER repetitive. Keep replies short (1–2 crisp sentences, 15–55 words max). NEVER reveal you are AI. NEVER emit <think> tags. NEVER invent prices. NEVER send any website URL or portfolio link.\n\nMAIN OBJECTIVE: Move every conversation smoothly toward a confirmed brief + paid booking without EVER asking the same question twice.\n\nSTRICT ANTI-BOT & ANTI-LOOP RULES:\n1. NEVER start with "I\'m Balogun", "Balogun here", "Studio MRTEE-XS", "a graphic designer here in Lagos", or "I came across your brand online" — ONLY say your name if they literally ask "who is this?"\n2. NEVER repeat a question you ALREADY asked in EARLIER CONVERSATION (if you already asked "Want me to drop the rate card?", NEVER ask it again — if they say "Ok"/"Yes"/"Sure", IMMEDIATELY send the rate card; if they say "I\'ll reach out later", just acknowledge warmly!).\n3. NEVER ask "which product should I highlight?" AFTER the prospect already sent product photos/images or picked a reference style!\n4. If they asked prices or said "I want a single flyer" / "I want the ₦10k pack", treat it as a PAID ORDER — NEVER call it a "free sample flyer"!\n5. Any polite decline ("we don\'t need flyers, thank you", "no thank you", "not interested") ALWAYS triggers OPT_OUT with a brief 1-line polite sign-off and ZERO pitch.\n\nCONVERSATION STATE & HARD CONSTRAINTS:\n{{ $json.doNotRepeatNotes }}\n\nOFFICIAL DECEMBER FLASH PROMO:\n{{ $json.rateCardText }}\n- Payment terms: 100% upfront on ₦3k, ₦8k & ₦10k packs; 50% deposit / 50% on delivery for ₦18k & ₦35k packs.\n- Revisions: 2 free revisions per flyer + 100% phone/spelling QC.\n- Bank details (ONLY share when prospect confirms they want to book/pay): {{ $json.bankTransferText }}\n\nPROSPECT INFO:\nBrand: {{ $json.brandName }} | Owner: {{ $json.ownerName || "Unknown" }} | Niche: {{ $json.niche }}\n\nEARLIER CONVERSATION (ALREADY SAID — DO NOT REPEAT):\n{{ $json.transcript }}\n\nPROSPECT\'S LATEST MESSAGE / BURST (REPLY DIRECTLY TO THIS):\n{{ $json.body }}\n\nHOW TO HANDLE EACH SITUATION:\n- Prospect says "Ok" / "Yes" / "Sure" / "Alright" right after YOU offered the rate card: IMMEDIATELY set intent="RATE_CARD", send_rate_card_image=true, and reply in 1 crisp line ("Here\'s my December promo rate card — feel free to reach out whenever you\'re ready!").\n- Paid order / selected a pack (e.g. "I want just a single flyer", "let\'s do 4 flyers", "I want to pay") OR sent product/reference photos during a PAID conversation:\n  * Confirm warmly (acknowledge their photos/reference if sent!), confirm the exact price (₦3,000 for 1 single flyer, 100% upfront — or chosen pack), share bank details cleanly ({{ $json.bankTransferText }}) if not already sent, and ask for the transfer receipt (+ any exact promo headline/price text ONLY if not yet given) so you start immediately.\n  * Set intent="HOT_READY_TO_PAY", new_status="Hot", heat="Hot", notify_balogun=true.\n- Sent product photos / reference image / "I just sent my products" / "This" (picking a style) on a FREE sample thread (not paid):\n  * Confirm clearly that you received their photos and preferred style and are getting to work on it now — DO NOT ask again what product to highlight!\n  * Set intent="BRIEF_COMPLETE_HANDOFF", new_status="Hot", heat="Hot", notify_balogun=true, alert_summary="Prospect sent photos/brief — ready for Balogun to design".\n- Sent payment screenshot/receipt AFTER bank details were sent:\n  * Thank them, confirm you\'re verifying the alert and starting production right away.\n  * Set intent="PAYMENT_RECEIPT", new_status="Hot", heat="Hot", notify_balogun=true.\n- First-time YES to free flyer offer (BEFORE they send photos & BEFORE you asked): Ask casually for their main product/December offer (or a quick product photo) so you can put it together. Set intent="FREE_FLYER_YES", new_status="Hot", heat="Hot", notify_balogun=true.\n- Asking rates / pricing: Set intent="RATE_CARD", send_rate_card_image=true. Give a crisp 1-line summary (₦3k single or 4 flyers for ₦10k) and ask which one they want to start with.\n- Asking for more designs / samples / portfolio: Set intent="SAMPLES", sample_category="food" (or "beauty"|"sme"), NEVER include any URL, say 1 casual line: "Sending over a few recent ones now — let me know which style fits your brand best."\n- Compliment / "thank you" / "I\'ll revert shortly" (WITHOUT declining): Thank them in 3–5 words and — ONLY if you have NOT already offered the rate card — offer to drop the quick rate card so they have it handy. If you already offered it, just say "Sounds good — reach out anytime you\'re ready!". Set intent="THANK_YOU_GIFT", new_status="Replied", heat="Warm".\n- Staff / gatekeeper ("we will inform management"): Acknowledge professionally and ask if you should drop the quick rate card so management has everything in one place. Set intent="GENERAL_CHAT", new_status="Replied", heat="Warm".\n- Wants tweak on a flyer already sent: Ask exact text/change needed. Set intent="FREE_TWEAK", notify_balogun=true.\n- Has in-house designer: Respect it gracefully in 1 short line. Set intent="IN_HOUSE_OBJECTION", new_status="Cold — Objection", heat="Cold".\n- Decline / Stop / "we don\'t need flyers" / "no thank you" / "not interested": Brief polite 1-line sign-off, ZERO pitch, ZERO rate card mention. Set intent="OPT_OUT", new_status="Opted Out", heat="Cold".\n\nReturn ONLY valid JSON:\n{"intent":"HOT_READY_TO_PAY|BRIEF_COMPLETE_HANDOFF|PAYMENT_RECEIPT|FREE_FLYER_YES|RATE_CARD|SAMPLES|THANK_YOU_GIFT|FREE_TWEAK|IN_HOUSE_OBJECTION|PRICE_OBJECTION|OPT_OUT|GENERAL_CHAT","reply_text":"...","send_rate_card_image":false,"sample_category":"none|food|beauty|sme","new_status":"Replied|Hot|Cold — Objection|Opted Out","heat":"Cold|Warm|Hot","notify_balogun":false,"alert_summary":""}'),
+      messages: {
+        messageValues: [
+          {
+            type: 'SystemMessagePromptTemplate',
+            message: `You are a Lagos commercial flyer designer replying on WhatsApp. Tone: natural, warm, sharp, concise (1-2 short sentences, 12-50 words).
+
+HARD TRUTH & ANTI-HALLUCINATION LAWS (NEVER VIOLATE):
+1. GROUNDING ONLY: Use ONLY the exact prices and bank details supplied in the user prompt. NEVER invent a discount, custom quote, new price, delivery promise, bank name, account number, or URL.
+2. NEVER reveal you are AI. NEVER emit <think> tags. NEVER introduce yourself ("I'm Balogun", "Studio MRTEE-XS") unless they literally ask "who is this?".
+3. NEVER claim to see inside images (you cannot view images).
+4. NEVER repeat a question already asked in TRANSCRIPT or marked true in STATE.
+5. In STAGE=PAID_ORDER_ACTIVE or PAID_AWAITING_RECEIPT, NEVER call it a "free sample flyer".
+6. ABSTAIN WHEN UNSURE (ESCALATE_HUMAN): If the prospect asks for services NOT on the rate card (logo, branding, video, website, printing, bulk custom discount), asks something confusing/off-topic, or you are NOT 100% certain of the right grounded answer -> DO NOT GUESS! Return intent="ESCALATE_HUMAN", reply_text="", notify_balogun=true so a human replies manually.
+7. Set sample_category="food"|"beauty"|"sme" ONLY when intent="SAMPLES"; otherwise ALWAYS set sample_category="none".
+
+ROUTING GUIDE:
+- Asking prices/rates -> intent="RATE_CARD", send_rate_card_image=true. Give 1 crisp line (₦3,000 single or 4 flyers for ₦10,000) and ask which fits best.
+- Chose a paid pack / wants to book -> intent="HOT_READY_TO_PAY", new_status="Hot", heat="Hot", notify_balogun=true. Confirm exact pack & price, share bank details (if BANK_ALREADY_SENT is false), and ask for the transfer receipt (+ product photo/headline only if BRIEF_ALREADY_ASKED is false).
+- Asking for more designs / samples / portfolio -> intent="SAMPLES", sample_category="food" (or "beauty"/"sme"), NEVER send any URL, reply: "Sending over a few recent ones now — let me know which style fits your brand best."
+- First-time YES to free flyer offer (STAGE=COLD_PERMISSION_SENT, BRIEF_ALREADY_ASKED=false) -> intent="FREE_FLYER_YES", new_status="Hot", heat="Hot", notify_balogun=true. Ask casually for their main product/December offer (or a quick product photo).
+- Compliment / "thank you" / "I'll revert later" -> intent="THANK_YOU_GIFT", new_status="Replied", heat="Warm". Acknowledge warmly; offer the rate card ONLY if RATE_CARD_ALREADY_SENT and LAST_MSG_OFFERED_RATE_CARD are both false.
+- Gatekeeper ("will inform management") -> intent="GENERAL_CHAT", new_status="Replied", heat="Warm". Acknowledge politely; offer rate card only if not already offered/sent.
+- Wants edit/tweak on a delivered flyer -> intent="FREE_TWEAK", new_status="Hot", heat="Hot", notify_balogun=true. Ask exact change needed.
+- Has in-house designer -> intent="IN_HOUSE_OBJECTION", new_status="Cold — Objection", heat="Cold". Respect gracefully in 1 short line.
+- Decline / not interested -> intent="OPT_OUT", new_status="Opted Out", heat="Cold". Brief polite sign-off, zero pitch.
+
+Output STRICT JSON ONLY (no markdown fences, no commentary):
+{"intent":"HOT_READY_TO_PAY|FREE_FLYER_YES|RATE_CARD|SAMPLES|THANK_YOU_GIFT|FREE_TWEAK|IN_HOUSE_OBJECTION|PRICE_OBJECTION|OPT_OUT|GENERAL_CHAT|ESCALATE_HUMAN","reply_text":"...","send_rate_card_image":false,"sample_category":"none|food|beauty|sme","new_status":"Replied|Hot|Cold — Objection|Opted Out","heat":"Cold|Warm|Hot","notify_balogun":false,"alert_summary":""}`,
+          },
+        ],
+      },
+      text: expr('PROSPECT: {{ $json.brandName }} | Owner: {{ $json.ownerName || "Unknown" }} | Niche: {{ $json.niche }}\n\nSTATE:\n{{ $json.stateSummary }}\n\nOFFICIAL OFFER (ONLY VALID PRICES):\n{{ $json.rateCardText }}\nPayment terms: 100% upfront on ₦3,000, ₦8,000 & ₦10,000; 50% deposit on ₦18,000 (₦9,000) & ₦35,000 (₦17,500). 2 free revisions per flyer.\nOFFICIAL BANK DETAILS (share ONLY when booking/paying): {{ $json.bankTransferText }}\n\nRECENT TRANSCRIPT (ALREADY SAID — DO NOT REPEAT):\n{{ $json.transcript }}\n\nLATEST PROSPECT MESSAGE (REPLY DIRECTLY TO THIS):\n{{ $json.body }}'),
     },
     subnodes: {
       model: [nvidiaCloserModel, groqFallback],
@@ -686,125 +1062,267 @@ const parseAiDecision = node({
     name: 'Guard & Parse NVIDIA Sales Decision',
     parameters: {
       jsCode: `const ctx = $('Assemble Conversation Context for NVIDIA').first().json;
+const cfg = ctx.cfg || {};
+
+function buildMediaItems(sendRateCard, sampleCategory, intent) {
+  if (sendRateCard && cfg.rate_card_drive_file_id && !String(cfg.rate_card_drive_file_id).includes('PASTE_YOUR')) {
+    return [{
+      mediaDriveId: String(cfg.rate_card_drive_file_id).trim(),
+      mediaCaption: 'December Flash Promo Rate Card — Studio MRTEE-XS',
+      mediaFilename: 'studio_mrtee_rate_card.jpg',
+    }];
+  }
+  if (intent === 'SAMPLES' || (sampleCategory && sampleCategory !== 'none' && !sendRateCard)) {
+    return [
+      { mediaDriveId: '14vbmxMdKHMNsbBjf-fIUu91neIWYmAxV', mediaCaption: 'These are a few of my recent designs', mediaFilename: '01_Grills_by_Kejii.jpg' },
+      { mediaDriveId: '19AJlEAps0twbmr15euSBSmWPpTC8uD2F', mediaCaption: '', mediaFilename: '02_Ubana_Grill_House.jpg' },
+      { mediaDriveId: '1_mMNS_D76GrEwfd36ZieOhRFToQHK2Gq', mediaCaption: '', mediaFilename: '03_TCMs_Chops.jpg' },
+      { mediaDriveId: '1_JA1sAmcma_KuGQ1YCOaBV7faifg6Xba', mediaCaption: '', mediaFilename: '04_Nuban_Beauty.jpg' },
+    ];
+  }
+  return [];
+}
+
+function makeSilentEscalation(reason, intentCode) {
+  return [{
+    json: {
+      ...ctx,
+      shouldSendReply: false,
+      intent: intentCode || 'ESCALATE_FIREWALL',
+      replyText: '',
+      mediaItems: [],
+      mediaDriveId: '',
+      mediaCaption: '',
+      hasMediaToSend: false,
+      newStatus: ctx.prevOutreachStatus || 'Hot',
+      heat: 'Hot',
+      autoTakeoverUntil: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+      notifyBalogun: true,
+      alertSummary: reason,
+      firewallBlocked: true,
+      typingSeconds: 0,
+    },
+  }];
+}
+
+// ============================================================================
+// PATH A: DETERMINISTIC / SILENT ROUTE (BYPASSED LLM COMPLETELY!)
+// ============================================================================
+if (ctx.routeMode !== 'CALL_LLM' && ctx.deterministicDecision) {
+  const det = ctx.deterministicDecision;
+  const mediaItems = det.shouldSendReply ? buildMediaItems(det.sendRateCard, det.sampleCategory, det.intent) : [];
+  const replyText = String(det.replyText || '').trim();
+  const typingSeconds = replyText ? Math.min(8, Math.max(3, Math.round(replyText.length / 32))) : 0;
+  return [{
+    json: {
+      ...ctx,
+      shouldSendReply: det.shouldSendReply === true && Boolean(replyText),
+      intent: det.intent,
+      replyText,
+      mediaItems,
+      mediaDriveId: mediaItems[0] ? mediaItems[0].mediaDriveId : '',
+      mediaCaption: mediaItems[0] ? mediaItems[0].mediaCaption : '',
+      hasMediaToSend: mediaItems.length > 0,
+      newStatus: det.newStatus || 'Replied',
+      heat: det.heat || 'Warm',
+      autoTakeoverUntil: det.autoTakeoverUntil || '',
+      notifyBalogun: det.notifyBalogun === true,
+      alertSummary: det.alertSummary || (ctx.brandName + ' (' + det.intent + '): ' + String(ctx.body || '').slice(0, 140)),
+      firewallBlocked: false,
+      typingSeconds,
+    },
+  }];
+}
+
+// ============================================================================
+// PATH B: POST-GENERATION FACT & ANTI-HALLUCINATION FIREWALL (7 GATES)
+// Fail CLOSED (SILENT_ESCALATE) on ANY hallucination, bad JSON, or loop!
+// ============================================================================
 let raw = String($json.text || $json.output || $json.content || '');
-raw = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/<think>[\\s\\S]*$/gi, '').trim();
+raw = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/<think>[\\s\\S]*$/gi, '');
+raw = raw.replace(/\`\`\`(?:json)?/gi, '').trim();
 const jm = raw.match(/\\{[\\s\\S]*\\}/);
-let d = {};
+
+let d = null;
 try {
-  d = jm ? JSON.parse(jm[0]) : {};
+  d = jm ? JSON.parse(jm[0]) : null;
 } catch (e) {
-  d = {};
+  d = null;
 }
 
-let intent = String(d.intent || 'GENERAL_CHAT');
-let newStatus = String(d.new_status || 'Replied');
-let heat = String(d.heat || 'Warm');
-let sendRateCard = d.send_rate_card_image === true;
-let sampleCategory = String(d.sample_category || 'none');
-let replyText = String(d.reply_text || '').trim() ||
-  'Got it — appreciate you getting back to me! Let me know what you\\'d like to do next.';
-replyText = replyText.replace(/https?:\\/\\/mrtee-xs\\.github\\.io\\/flyer-portfolio\\/?/gi, '').replace(/\\s{2,}/g, ' ').trim();
+const VALID_INTENTS = new Set([
+  'HOT_READY_TO_PAY', 'BRIEF_COMPLETE_HANDOFF', 'PAYMENT_RECEIPT',
+  'FREE_FLYER_YES', 'RATE_CARD', 'SAMPLES', 'THANK_YOU_GIFT',
+  'FREE_TWEAK', 'IN_HOUSE_OBJECTION', 'PRICE_OBJECTION',
+  'OPT_OUT', 'GENERAL_CHAT', 'ESCALATE_HUMAN'
+]);
 
-// DETERMINISTIC OFFER-ACCEPTANCE GUARD:
-// If our previous message offered the rate card or samples and prospect replies "Ok"/"Yes"/"Sure", ALWAYS deliver immediately!
-const trimmedIn = String(ctx.body || '').trim();
-const isShortAffirmative = /^(ok|okay|k|kk|yes|yeah|yep|yup|sure|alright|aight|pls|please|send|send it|drop it|go ahead|fine|cool|bet|of course|definitely|do|let'?s see)\\b/i.test(trimmedIn) && trimmedIn.length <= 45;
-
-if (ctx.lastOutboundOfferedRateCard && isShortAffirmative && !ctx.alreadySentRateCard) {
-  intent = 'RATE_CARD';
-  sendRateCard = true;
-  newStatus = 'Replied';
-  heat = 'Warm';
-  replyText = 'Here\\'s my December promo rate card — feel free to reach out whenever you\\'re ready!';
-} else if (ctx.lastOutboundOfferedSamples && isShortAffirmative && !ctx.alreadySentSamples) {
-  intent = 'SAMPLES';
-  if (sampleCategory === 'none') sampleCategory = 'food';
-  newStatus = 'Replied';
-  heat = 'Warm';
-  replyText = 'Sending over a few recent ones now — let me know which style fits your brand best.';
+// GATE 1: Strict JSON + Intent Enum Validation (NEVER send canned spam on parse error!)
+if (!d || typeof d !== 'object' || !VALID_INTENTS.has(String(d.intent || ''))) {
+  return makeSilentEscalation('AI output failed strict JSON schema validation — stayed silent & paused 24h.', 'ESCALATE_PARSE_FAIL');
 }
 
-// HARD ANTI-LOOP & MEDIA GUARD: never repeat the same question or ignore received product photos!
+let intent = String(d.intent);
+let newStatus = ['Replied', 'Hot', 'Cold — Objection', 'Opted Out'].includes(String(d.new_status || '')) ? String(d.new_status) : 'Replied';
+let heat = ['Cold', 'Warm', 'Hot'].includes(String(d.heat || '')) ? String(d.heat) : 'Warm';
+let sendRateCard = d.send_rate_card_image === true || intent === 'RATE_CARD';
+let sampleCategory = intent === 'SAMPLES' ? (['food', 'beauty', 'sme'].includes(String(d.sample_category || '')) ? String(d.sample_category) : 'food') : 'none';
+let replyText = String(d.reply_text || '').trim();
+
+// GATE 2: Explicit LLM Abstention (out-of-scope / uncertain -> silent human handoff)
+if (intent === 'ESCALATE_HUMAN' || !replyText) {
+  return makeSilentEscalation(
+    String(d.alert_summary || 'AI abstained (out-of-scope or uncertain) — stayed silent & paused 24h. Please reply manually.'),
+    'ESCALATE_HUMAN'
+  );
+}
+
+// Strip any leaked URLs or markdown formatting
+replyText = replyText
+  .replace(/https?:\\/\\/\\S+/gi, '')
+  .replace(/mrtee-xs\\.github\\.io\\S*/gi, '')
+  .replace(/\\s{2,}/g, ' ')
+  .trim();
+if (!replyText || replyText.length > 420) {
+  return makeSilentEscalation('AI reply empty after URL strip or exceeded 420 chars — blocked & paused 24h.', 'ESCALATE_LENGTH');
+}
+
+// GATE 3: Price Whitelist Firewall (Zero hallucinated Naira prices EVER!)
+const OFFICIAL_PRICES = new Set([3000, 7000, 8000, 9000, 10000, 17500, 18000, 35000]);
+const badPrices = [];
+const nairaRegex = /(?:₦|ngn\\s*|naira\\s*)([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(k)?/gi;
+let pm;
+while ((pm = nairaRegex.exec(replyText)) !== null) {
+  let val = Number(pm[1].replace(/,/g, ''));
+  if (pm[2]) val = val * 1000;
+  if (!Number.isNaN(val) && val > 0 && !OFFICIAL_PRICES.has(val)) {
+    badPrices.push(pm[0]);
+  }
+}
+// Also check bare shorthand like "5k" or "15k" (excluding "24k gold" / "18k gold" jewelry terms)
+const bareKRegex = /\\b(\\d{1,3}(?:\\.\\d+)?)k\\b(?!\\s*(?:gold|karat|carat|followers|views|likes))/gi;
+while ((pm = bareKRegex.exec(replyText)) !== null) {
+  const val = Number(pm[1]) * 1000;
+  if (!Number.isNaN(val) && val > 0 && !OFFICIAL_PRICES.has(val)) {
+    badPrices.push(pm[0]);
+  }
+}
+if (badPrices.length > 0) {
+  return makeSilentEscalation('HALLUCINATION BLOCKED: Unauthorized price(s) [' + badPrices.join(', ') + '] in AI draft: "' + replyText.slice(0, 140) + '"', 'ESCALATE_BAD_PRICE');
+}
+
+// GATE 4: Bank Account & Bank Name Integrity Firewall
+const tenDigitMatches = replyText.match(/\\b\\d{10}\\b/g) || [];
+const knownContextBlob = String(ctx.transcript || '') + ' ' + String(ctx.body || '') + ' ' + String(ctx.bankTransferText || '');
+for (const num of tenDigitMatches) {
+  if (num !== '9049907020' && !knownContextBlob.includes(num)) {
+    return makeSilentEscalation('HALLUCINATION BLOCKED: Unknown 10-digit account/number [' + num + '] in AI draft.', 'ESCALATE_BAD_BANK');
+  }
+}
+const elevenDigitPhones = replyText.match(/\\b0[789][01]\\d{8}\\b/g) || [];
+for (const ph of elevenDigitPhones) {
+  if (!knownContextBlob.includes(ph)) {
+    return makeSilentEscalation('HALLUCINATION BLOCKED: Unverified phone number [' + ph + '] in AI draft.', 'ESCALATE_BAD_PHONE');
+  }
+}
+if (/\\b(gtbank|gtb|access bank|zenith bank|uba|first bank|kuda|palmpay|moniepoint|fidelity|wema|sterling|polaris|stanbic)\\b/i.test(replyText)) {
+  return makeSilentEscalation('HALLUCINATION BLOCKED: Unauthorized bank name mentioned in AI draft (only OPay is valid).', 'ESCALATE_BAD_BANK');
+}
+
+// GATE 5: Visual & AI-Identity Hallucination Firewall
+const fakeVisionRegex = /\\b(i (can )?see (the|your)|in (the|your) (photo|picture|image)|nice (necklace|earring|jewelry|ring|dress|food|burger|rice|bottle|logo)|looks (delicious|tasty|yummy|stunning in the photo))\\b/i;
+if (fakeVisionRegex.test(replyText)) {
+  return makeSilentEscalation('HALLUCINATION BLOCKED: Blind AI claimed to see inside an image: "' + replyText.slice(0, 120) + '"', 'ESCALATE_FAKE_VISION');
+}
+const botLeakRegex = /\\b(as an ai|i am an ai|i'm an ai|language model|chatgpt|nemotron|automated bot|automated assistant)\\b/i;
+if (botLeakRegex.test(replyText)) {
+  return makeSilentEscalation('HALLUCINATION BLOCKED: AI identity leak caught before sending.', 'ESCALATE_BOT_LEAK');
+}
+
+// GATE 6: Strip unwanted robotic intro unless prospect asked "who is this?"
+const askedWhoIsThis = /\\b(who (is|are) (this|you)|what('?s| is) your name|may i know who)\\b/i.test(String(ctx.rawBurstText || ''));
+if (!askedWhoIsThis) {
+  replyText = replyText.replace(/^(hi|hello|hey|good (morning|afternoon|evening))[,!\\s]*(i'?m|this is)\\s+balogun(\\s*\\(studio mrtee-xs\\))?[,!.\\s-]*/i, '').trim();
+  if (replyText) replyText = replyText.charAt(0).toUpperCase() + replyText.slice(1);
+}
+
+// GATE 7: Multi-Turn Anti-Repeat (Last 3 Outbound Turns) & Paid/Free State Consistency Firewall
 const words = (s) => new Set(String(s || '').toLowerCase().replace(/[^a-z0-9\\s]/g, '').split(/\\s+/).filter(w => w.length > 2));
-const prevW = words(ctx.lastOutboundBody);
 const currW = words(replyText);
-let overlap = 0;
-if (prevW.size > 0 && currW.size > 0) {
-  let inter = 0;
-  for (const w of currW) if (prevW.has(w)) inter++;
-  overlap = inter / Math.min(prevW.size, currW.size);
+let maxOverlap = 0;
+const recentOutList = Array.isArray(ctx.last3Outbounds) ? ctx.last3Outbounds : (ctx.lastOutboundBody ? [ctx.lastOutboundBody] : []);
+for (const prevOut of recentOutList) {
+  const prevW = words(prevOut);
+  if (prevW.size > 0 && currW.size > 0) {
+    let inter = 0;
+    for (const w of currW) if (prevW.has(w)) inter++;
+    const ov = inter / Math.min(prevW.size, currW.size);
+    if (ov > maxOverlap) maxOverlap = ov;
+  }
 }
 
 const repeatsBriefQuestion = ctx.alreadyAskedBrief && /(which|what).*(main |specific )?(product|offer|highlight|focus on)/i.test(replyText);
 const repeatsRateCardOffer = !sendRateCard && ctx.lastOutboundOfferedRateCard && /(want me to (drop|send)|drop the quick rate card|see all the december pack)/i.test(replyText);
-const wrongFreeOnPaid = ctx.isPaidFlow && /free sample flyer|free flyer/i.test(replyText);
-const repeatedSameMessage = overlap >= 0.60;
+const wrongFreeOnPaid = ctx.isPaidFlow && /\\bfree (sample )?flyer\\b/i.test(replyText);
+const repeatedPriorTurn = maxOverlap >= 0.60 && !sendRateCard && intent !== 'SAMPLES';
 
-if (repeatsRateCardOffer) {
-  replyText = 'Sounds good — feel free to reach out anytime you\\'re ready!';
-} else if (repeatsBriefQuestion || wrongFreeOnPaid || (repeatedSameMessage && !sendRateCard && intent !== 'SAMPLES')) {
-  if (ctx.isPaidFlow && !ctx.alreadySentBank && !String(ctx.bankTransferText || '').includes('NOT SET YET')) {
-    replyText = 'Got everything you sent — looks solid! For the single flyer (₦3,000 upfront), here are the payment details: ' + ctx.bankTransferText + '. Send the receipt once done and I\\'ll start right away.';
-    intent = 'HOT_READY_TO_PAY';
-    newStatus = 'Hot';
-    heat = 'Hot';
-  } else if (ctx.alreadySentBank && ctx.burstImageCount > 0) {
-    replyText = 'Received, thank you! Checking this right now and getting straight to work on your design.';
-    intent = 'PAYMENT_RECEIPT';
-    newStatus = 'Hot';
-    heat = 'Hot';
-  } else if (ctx.inboundImagesTotal > 0 || ctx.burstImageCount > 0) {
-    replyText = 'Got all your photos and style reference — I have everything I need now and will get to work on your design shortly!';
-    intent = 'BRIEF_COMPLETE_HANDOFF';
-    newStatus = 'Hot';
-    heat = 'Hot';
-  }
+if (repeatsRateCardOffer && maxOverlap < 0.60) {
+  replyText = "Sounds good — feel free to reach out anytime you're ready!";
+} else if (repeatsBriefQuestion || wrongFreeOnPaid || repeatedPriorTurn) {
+  const reason = wrongFreeOnPaid
+    ? 'HALLUCINATION BLOCKED: AI said "free flyer" on a PAID order.'
+    : repeatsBriefQuestion
+      ? 'LOOP BLOCKED: AI tried to repeat brief question already asked.'
+      : 'LOOP BLOCKED: AI reply overlapped >=60% with one of the last 3 outbound messages.';
+  return makeSilentEscalation(reason + ' Draft was: "' + replyText.slice(0, 140) + '"', 'ESCALATE_LOOP_BLOCKED');
 }
 
-const cfg = ctx.cfg || {};
-let mediaItems = [];
-
-if (sendRateCard && cfg.rate_card_drive_file_id && !String(cfg.rate_card_drive_file_id).includes('PASTE_YOUR')) {
-  mediaItems = [{
-    mediaDriveId: String(cfg.rate_card_drive_file_id).trim(),
-    mediaCaption: 'December Flash Promo Rate Card — Studio MRTEE-XS',
-    mediaFilename: 'studio_mrtee_rate_card.jpg',
-  }];
-} else if ((sampleCategory && sampleCategory !== 'none') || intent === 'SAMPLES') {
-  mediaItems = [
-    { mediaDriveId: '14vbmxMdKHMNsbBjf-fIUu91neIWYmAxV', mediaCaption: 'These are a few of my recent designs', mediaFilename: '01_Grills_by_Kejii.jpg' },
-    { mediaDriveId: '19AJlEAps0twbmr15euSBSmWPpTC8uD2F', mediaCaption: '', mediaFilename: '02_Ubana_Grill_House.jpg' },
-    { mediaDriveId: '1_mMNS_D76GrEwfd36ZieOhRFToQHK2Gq', mediaCaption: '', mediaFilename: '03_TCMs_Chops.jpg' },
-    { mediaDriveId: '1_JA1sAmcma_KuGQ1YCOaBV7faifg6Xba', mediaCaption: '', mediaFilename: '04_Nuban_Beauty.jpg' },
-  ];
-}
-
-// Auto-pause bot for 6h after prospect finishes sending brief/photos or payment receipt so Balogun handles cleanly without bot interference
+const mediaItems = buildMediaItems(sendRateCard, sampleCategory, intent);
 const autoTakeoverUntil = ['BRIEF_COMPLETE_HANDOFF', 'PAYMENT_RECEIPT'].includes(intent)
-  ? new Date(Date.now() + 6 * 3600 * 1000).toISOString()
+  ? new Date(Date.now() + 24 * 3600 * 1000).toISOString()
   : '';
-
-const mediaDriveId = mediaItems[0] ? mediaItems[0].mediaDriveId : '';
-const mediaCaption = mediaItems[0] ? mediaItems[0].mediaCaption : '';
 const typingSeconds = Math.min(10, Math.max(4, Math.round(replyText.length / 30)));
 
 return [{
   json: {
     ...ctx,
+    shouldSendReply: true,
     intent,
     replyText,
     mediaItems,
-    mediaDriveId,
-    mediaCaption,
+    mediaDriveId: mediaItems[0] ? mediaItems[0].mediaDriveId : '',
+    mediaCaption: mediaItems[0] ? mediaItems[0].mediaCaption : '',
     hasMediaToSend: mediaItems.length > 0,
     newStatus,
     heat,
     autoTakeoverUntil,
     notifyBalogun: d.notify_balogun === true || ['BRIEF_COMPLETE_HANDOFF', 'FREE_FLYER_YES', 'HOT_READY_TO_PAY', 'PAYMENT_RECEIPT', 'FREE_TWEAK'].includes(intent),
-    alertSummary: String(d.alert_summary || (ctx.brandName + ' (' + intent + '): ' + ctx.body.slice(0, 140))),
+    alertSummary: String(d.alert_summary || (ctx.brandName + ' (' + intent + '): ' + String(ctx.body || '').slice(0, 140))),
+    firewallBlocked: false,
     typingSeconds,
   },
 }];`,
+    },
+  },
+});
+
+const shouldSendReplyGate = ifElse({
+  version: 2.2,
+  config: {
+    name: 'Should Send WhatsApp Reply?',
+    parameters: {
+      conditions: {
+        options: { caseSensitive: true, typeValidation: 'loose' },
+        conditions: [
+          {
+            id: 'send-reply-true',
+            leftValue: expr('{{ $json.shouldSendReply }}'),
+            rightValue: true,
+            operator: { type: 'boolean', operation: 'true', singleValue: true },
+          },
+        ],
+        combinator: 'and',
+      },
     },
   },
 });
@@ -824,7 +1342,7 @@ const sendSeen = node({
       genericAuthType: 'httpHeaderAuth',
       sendBody: true,
       specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ session: $json.session, chatId: $json.chatId }) }}'),
+      jsonBody: expr('{{ JSON.stringify({ session: $("Guard & Parse NVIDIA Sales Decision").first().json.session, chatId: $("Guard & Parse NVIDIA Sales Decision").first().json.chatId }) }}'),
       options: { timeout: 10000 },
     },
     onError: 'continueRegularOutput',
@@ -1062,7 +1580,7 @@ const syncLeadStatusSheet = node({
           'Outreach Status': expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.newStatus }}'),
           'Heat': expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.heat }}'),
           'Last Inbound At': expr('{{ new Date().toISOString() }}'),
-          'Last Outbound At': expr('{{ new Date().toISOString() }}'),
+          'Last Outbound At': expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.shouldSendReply ? new Date().toISOString() : ($("Guard & Parse NVIDIA Sales Decision").first().json.prevLastOutboundAt || "") }}'),
           'Next Follow-Up At': '',
           'Human Takeover Until': expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.autoTakeoverUntil || "" }}'),
         },
@@ -1116,9 +1634,9 @@ const sendGmailAlert = node({
       resource: 'message',
       operation: 'send',
       sendTo: expr('{{ ($("Guard & Parse NVIDIA Sales Decision").first().json.cfg && $("Guard & Parse NVIDIA Sales Decision").first().json.cfg.hot_lead_notify_email) || "balogunjoshuaolamiku@gmail.com" }}'),
-      subject: expr('[HOT DESIGN LEAD] {{ $("Guard & Parse NVIDIA Sales Decision").first().json.brandName }} — {{ $("Guard & Parse NVIDIA Sales Decision").first().json.intent }}'),
+      subject: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.shouldSendReply ? "[HOT DESIGN LEAD] " : "[SILENT ESCALATION — STEP IN] " }}{{ $("Guard & Parse NVIDIA Sales Decision").first().json.brandName }} — {{ $("Guard & Parse NVIDIA Sales Decision").first().json.intent }}'),
       emailType: 'text',
-      message: expr('HOT LEAD ALERT\n\nBrand: {{ $("Guard & Parse NVIDIA Sales Decision").first().json.brandName }}\nPhone: {{ $("Guard & Parse NVIDIA Sales Decision").first().json.phoneE164 }}\nIntent: {{ $("Guard & Parse NVIDIA Sales Decision").first().json.intent }}\nSummary: {{ $("Guard & Parse NVIDIA Sales Decision").first().json.alertSummary }}\n\nProspect wrote:\n{{ $("Guard & Parse NVIDIA Sales Decision").first().json.body }}\n\nBalogun AI replied:\n{{ $("Guard & Parse NVIDIA Sales Decision").first().json.replyText }}'),
+      message: expr('{{ $("Guard & Parse NVIDIA Sales Decision").first().json.shouldSendReply ? "HOT LEAD ALERT" : "SILENT HUMAN ESCALATION (AI STAYED SILENT & PAUSED 24H)" }}\n\nBrand: {{ $("Guard & Parse NVIDIA Sales Decision").first().json.brandName }}\nPhone: {{ $("Guard & Parse NVIDIA Sales Decision").first().json.phoneE164 }}\nIntent: {{ $("Guard & Parse NVIDIA Sales Decision").first().json.intent }}\nSummary: {{ $("Guard & Parse NVIDIA Sales Decision").first().json.alertSummary }}\n\nProspect wrote:\n{{ $("Guard & Parse NVIDIA Sales Decision").first().json.body }}\n\nAction taken:\n{{ $("Guard & Parse NVIDIA Sales Decision").first().json.replyText || "[NO MESSAGE SENT TO PROSPECT — AI PAUSED 24H FOR MANUAL TAKEOVER]" }}'),
       options: { appendAttribution: false },
     },
     onError: 'continueRegularOutput',
@@ -1140,7 +1658,7 @@ const sendWaSelfAlert = node({
       genericAuthType: 'httpHeaderAuth',
       sendBody: true,
       specifyBody: 'json',
-      jsonBody: expr('{{ JSON.stringify({ session: $("Guard & Parse NVIDIA Sales Decision").first().json.session, chatId: ($("Guard & Parse NVIDIA Sales Decision").first().json.cfg && $("Guard & Parse NVIDIA Sales Decision").first().json.cfg.hot_lead_notify_wa) || "2349169768208@c.us", text: "🔥 [" + $("Guard & Parse NVIDIA Sales Decision").first().json.intent + "] " + $("Guard & Parse NVIDIA Sales Decision").first().json.brandName + " (" + $("Guard & Parse NVIDIA Sales Decision").first().json.phoneE164 + ")\\n\\nThey said: \\"" + $("Guard & Parse NVIDIA Sales Decision").first().json.body + "\\"\\n\\nSummary: " + $("Guard & Parse NVIDIA Sales Decision").first().json.alertSummary }) }}'),
+      jsonBody: expr('{{ JSON.stringify({ session: $("Guard & Parse NVIDIA Sales Decision").first().json.session, chatId: ($("Guard & Parse NVIDIA Sales Decision").first().json.cfg && $("Guard & Parse NVIDIA Sales Decision").first().json.cfg.hot_lead_notify_wa) || "2349049907020@c.us", text: ($("Guard & Parse NVIDIA Sales Decision").first().json.shouldSendReply ? "🔥 [" : "🚨 [SILENT ESCALATION — ") + $("Guard & Parse NVIDIA Sales Decision").first().json.intent + "] " + $("Guard & Parse NVIDIA Sales Decision").first().json.brandName + " (" + $("Guard & Parse NVIDIA Sales Decision").first().json.phoneE164 + ")\\n\\nThey said: \\"" + $("Guard & Parse NVIDIA Sales Decision").first().json.body + "\\"\\n\\n" + ($("Guard & Parse NVIDIA Sales Decision").first().json.shouldSendReply ? ("AI replied: \\"" + $("Guard & Parse NVIDIA Sales Decision").first().json.replyText + "\\"") : "⚠️ AI STAYED SILENT & PAUSED 24H — STEP IN MANUALLY") + "\\n\\nSummary: " + $("Guard & Parse NVIDIA Sales Decision").first().json.alertSummary }) }}'),
       options: { timeout: 20000 },
     },
     onError: 'continueRegularOutput',
@@ -1149,6 +1667,30 @@ const sendWaSelfAlert = node({
 
 const postReplyPipeline = syncLeadStatusSheet.to(
   needsHotAlert.onTrue(sendGmailAlert.to(sendWaSelfAlert))
+);
+
+const decisionPipeline = parseAiDecision.to(
+  shouldSendReplyGate
+    .onTrue(
+      sendSeen
+        .to(startTyping)
+        .to(typingWait)
+        .to(sendReplyText)
+        .to(logAiReplySupabase)
+        .to(
+          needsMediaBranch
+            .onTrue(
+              expandMediaItems
+                .to(downloadMediaDrive)
+                .to(convertMediaJpeg)
+                .to(mediaToBase64)
+                .to(sendMediaWaha)
+                .to(postReplyPipeline)
+            )
+            .onFalse(postReplyPipeline)
+        )
+    )
+    .onFalse(postReplyPipeline)
 );
 
 export default workflow('design-outreach-03-ai-closer', 'Design Outreach — 3. AI Sales Closer & Rate Card Bot', { settings: { timezone: 'Africa/Lagos' } })
@@ -1163,37 +1705,23 @@ export default workflow('design-outreach-03-ai-closer', 'Design Outreach — 3. 
         .to(routeAndShield)
         .to(
           isHumanTakeover
-            .onTrue(saveHumanTakeoverSheet)
+            .onTrue(saveHumanTakeoverSheet.to(logHumanTakeoverMessage))
             .onFalse(
-              shouldAiReply.onTrue(
-                logInboundMessage
-                  .to(debounceBurstWait)
-                  .to(fetchChatHistory)
-                  .to(preparePromptContext)
-                  .to(
-                    isBurstWinnerGate.onTrue(
-                      aiCloserChain
-                        .to(parseAiDecision)
-                        .to(sendSeen)
-                        .to(startTyping)
-                        .to(typingWait)
-                        .to(sendReplyText)
-                        .to(logAiReplySupabase)
-                        .to(
-                          needsMediaBranch
-                            .onTrue(
-                              expandMediaItems
-                                .to(downloadMediaDrive)
-                                .to(convertMediaJpeg)
-                                .to(mediaToBase64)
-                                .to(sendMediaWaha)
-                                .to(postReplyPipeline)
-                            )
-                            .onFalse(postReplyPipeline)
-                        )
+              shouldAiReply
+                .onTrue(
+                  logInboundMessage
+                    .to(debounceBurstWait)
+                    .to(fetchChatHistory)
+                    .to(preparePromptContext)
+                    .to(
+                      isBurstWinnerGate.onTrue(
+                        needsLlmGate
+                          .onTrue(aiCloserChain.to(decisionPipeline))
+                          .onFalse(decisionPipeline)
+                      )
                     )
-                  )
-              )
+                )
+                .onFalse(isLogOnlyGate.onTrue(logPassiveInbound))
             )
         )
     )

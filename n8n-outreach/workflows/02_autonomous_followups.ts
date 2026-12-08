@@ -217,11 +217,12 @@ const nvidiaFollowupModel = languageModel({
       nvidiaApi: { id: 'T7JSFgWCwbFGcz8y', name: 'NVIDIA Nemotron account' },
     },
     parameters: {
-      model: expr('{{ "nvidia/nemotron-3.5-bolt-e4b" }}'),
+      model: expr('{{ "nvidia/nemotron-3.5-super-vl-120b-a12b" }}'),
       options: {
-        temperature: 0.7,
-        topP: 0.95,
+        temperature: 0.25,
         maxTokens: 2048,
+        timeout: 25000,
+        maxRetries: 1,
       },
     },
   },
@@ -236,9 +237,10 @@ const groqFallback = languageModel({
       googlePalmApi: { id: 'jay7Bd52IkhpiXCs', name: 'Google Gemini(PaLM) Api account' },
     },
     parameters: {
-      modelName: 'models/gemini-3.1-flash-lite',
+      modelName: 'models/gemini-3-flash-preview',
       options: {
-        temperature: 0.65,
+        temperature: 0.25,
+        maxOutputTokens: 512,
       },
     },
   },
@@ -252,7 +254,7 @@ const draftFollowup = node({
     parameters: {
       promptType: 'define',
       needsFallback: true,
-      text: expr('You are texting on WhatsApp in a warm, casual-professional Lagos business tone — NOT a bot. Write ONE short, natural follow-up message (18–40 words max, ZERO URLs, ZERO <think> tags, NO hashtags, NO quotation marks around the message, max 1 subtle emoji or none).\n\nBrand: {{ $json.displayBrand || "their business" }}\nOwner Name: {{ $json.ownerName || "Unknown" }}\nNiche: {{ $json.niche }}\nOriginal Outreach Type: {{ $json.outreachType }}\nFollow-Up Stage: Bump #{{ $json.bumpNumber }} of 2\n\nSTRICT BANS:\n- NEVER start with "Balogun here", "I\'m Balogun", "Hello, Balogun here", "Studio MRTEE-XS", or "P.S."\n- NEVER use bot commands like "reply RATES".\n- Sound like a real designer casually checking in on an existing WhatsApp chat.\n\nRules:\n- IF Original Outreach Type is FREE_FLYER_SENT:\n  * Bump #1: Jump straight in naturally (greet by owner name if known, or simple "Hey"/"Good day"). Ask if they got a chance to check out the free flyer you sent for their brand and whether they\'d like any tweaks, and casually mention you can knock out more December promo flyers at ₦3,000 each if they need them.\n  * Bump #2 (final nudge): Keep it light with zero pressure — let them know the flyer is theirs to post anytime, and whenever they want fresh flyers for upcoming promos, just message you.\n- IF Original Outreach Type is PERMISSION_OFFER (you ONLY asked permission to make a free flyer — you have NOT sent any image yet!):\n  * NEVER say "did you see the flyer I sent" because no flyer was sent yet!\n  * Bump #1: Jump straight in casually — circle back on your message from a couple days ago and say you\'re still happy to put together a quick free December promo flyer for their brand if they\'d like one; ask what product or offer they\'d want on it.\n  * Bump #2 (final nudge): Zero pressure — let them know anytime they want a clean promo flyer for their brand, just shoot you a message.\n- Output ONLY the plain WhatsApp message text.'),
+      text: expr('You are texting on WhatsApp in a warm, casual-professional Lagos business tone — NOT a bot. Write ONE short, natural follow-up message (18–40 words max, ZERO URLs, ZERO <think> tags, NO hashtags, NO quotation marks around the message, max 1 subtle emoji or none).\n\nBrand: {{ $json.displayBrand || "their business" }}\nOwner Name: {{ $json.ownerName || "Unknown" }}\nNiche: {{ $json.niche }}\nOriginal Outreach Type: {{ $json.outreachType }}\nFollow-Up Stage: Bump #{{ $json.bumpNumber }} of 2\n\nSTRICT BANS:\n- NEVER start with "Balogun here", "I\'m Balogun", "Hello, Balogun here", "Studio MRTEE-XS", or "P.S."\n- NEVER use bot commands like "reply RATES".\n- NEVER invent any price other than ₦3,000 per flyer.\n- Sound like a real designer casually checking in on an existing WhatsApp chat.\n\nRules:\n- IF Original Outreach Type is FREE_FLYER_SENT:\n  * Bump #1: Jump straight in naturally (greet by owner name if known, or simple "Hey"/"Good day"). Ask if they got a chance to check out the free flyer you sent for their brand and whether they\'d like any tweaks, and casually mention you can knock out more December promo flyers at ₦3,000 each if they need them.\n  * Bump #2 (final nudge): Keep it light with zero pressure — let them know the flyer is theirs to post anytime, and whenever they want fresh flyers for upcoming promos, just message you.\n- IF Original Outreach Type is PERMISSION_OFFER (you ONLY asked permission to make a free flyer — you have NOT sent any image yet!):\n  * NEVER say "did you see the flyer I sent" because no flyer was sent yet!\n  * Bump #1: Jump straight in casually — circle back on your message from a couple days ago and say you\'re still happy to put together a quick free December promo flyer for their brand if they\'d like one; ask what product or offer they\'d want on it.\n  * Bump #2 (final nudge): Zero pressure — let them know anytime they want a clean promo flyer for their brand, just shoot you a message.\n- Output ONLY the plain WhatsApp message text.'),
     },
     subnodes: {
       model: [nvidiaFollowupModel, groqFallback],
@@ -271,7 +273,20 @@ let msg = String($json.text || $json.output || $json.content || '');
 msg = msg.replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/<think>[\\s\\S]*$/gi, '').trim();
 msg = msg.replace(/^["']|["']$/g, '').trim();
 
-if (!msg || msg.length < 15) {
+// Anti-hallucination validation on outbound follow-up nudges
+const OFFICIAL_FOLLOWUP_PRICES = new Set([3000, 10000]);
+let hasBadPrice = false;
+const nairaRe = /(?:₦|ngn\\s*|naira\\s*)([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(k)?/gi;
+let m;
+while ((m = nairaRe.exec(msg)) !== null) {
+  let v = Number(m[1].replace(/,/g, ''));
+  if (m[2]) v *= 1000;
+  if (!Number.isNaN(v) && v > 0 && !OFFICIAL_FOLLOWUP_PRICES.has(v)) hasBadPrice = true;
+}
+const wrongSentClaimOnPermission = lead.outreachType === 'PERMISSION_OFFER' && /\\b(flyer i sent|design i sent|check (out )?the (free )?(flyer|design)|saw the (free )?flyer|tweaks? (to|on) (it|the flyer))\\b/i.test(msg);
+const hasForbiddenBotText = /https?:\\/\\/|mrtee-xs|balogun here|i'?m balogun|reply rates|as an ai/i.test(msg);
+
+if (!msg || msg.length < 15 || msg.length > 340 || hasBadPrice || wrongSentClaimOnPermission || hasForbiddenBotText) {
   const greet = lead.ownerName ? ('Hey ' + lead.ownerName) : 'Hey';
   if (lead.outreachType === 'PERMISSION_OFFER') {
     msg = lead.bumpNumber === 1
