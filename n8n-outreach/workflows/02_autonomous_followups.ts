@@ -141,13 +141,22 @@ if (!due) {
 const r = due.row;
 const bumpNumber = due.count + 1;
 const rawBrand = String(r['Brand Name'] || '').trim();
-const displayBrand = /^WhatsApp Prospect/i.test(rawBrand) ? '' : rawBrand;
+const cleanBrand = rawBrand
+  .split('|')[0].split(',')[0].trim()
+  .replace(/\\s*\\([^)]*\\)\\s*/g, ' ').trim()
+  .replace(/\\s*-\\s*(lekki|lagos|abuja|vi|victoria island).*$/i, '').trim()
+  .replace(/\\s+(massages?\\s+service|24\\s*hours?\\s+service)\\b.*$/i, '').trim()
+  .replace(/\\s+(admiralty\\s+lekki|lekki\\s+lagos|lekki\\s+phase\\s*\\d*|lekki)$/i, '').trim() || rawBrand;
+const displayBrand = /^WhatsApp Prospect/i.test(rawBrand) ? '' : cleanBrand;
+const hasFlyer = String(r['Drive File ID'] || '').trim() !== '';
+const outreachType = hasFlyer ? 'FREE_FLYER_SENT' : 'PERMISSION_OFFER';
 return [{
   json: {
     proceed: true,
     leadNum: String(r['Lead #']),
     brandName: rawBrand,
     displayBrand,
+    outreachType,
     ownerName: String(r['Owner Name'] || ''),
     niche: String(r['Niche'] || 'Food & Catering'),
     phoneE164: due.phone,
@@ -226,7 +235,7 @@ const draftFollowup = node({
     parameters: {
       promptType: 'define',
       needsFallback: true,
-      text: expr('You are texting on WhatsApp in a warm, casual-professional Lagos business tone — NOT a bot. Write ONE short, natural follow-up message (18–40 words max, ZERO URLs, ZERO <think> tags, NO hashtags, NO quotation marks around the message, max 1 subtle emoji or none).\n\nBrand: {{ $json.displayBrand || "their business" }}\nOwner Name: {{ $json.ownerName || "Unknown" }}\nNiche: {{ $json.niche }}\nFollow-Up Stage: Bump #{{ $json.bumpNumber }} of 2\n\nSTRICT BANS:\n- NEVER start with "Balogun here", "I\'m Balogun", "Hello, Balogun here", "Studio MRTEE-XS", or "P.S."\n- NEVER use bot commands like "reply RATES".\n- Sound like a real designer casually checking in on an existing WhatsApp chat.\n\nRules:\n- If Bump #1: Jump straight in naturally (e.g. greet by owner name if known, or a simple "Hey" / "Good day"). Ask if they got a chance to check out the free flyer you sent for their brand and whether they\'d like any tweaks, and casually mention you can knock out more December promo flyers at ₦3,000 each if they need them.\n- If Bump #2 (final nudge): Keep it light with zero pressure — let them know the flyer is theirs to post anytime, and whenever they want fresh flyers for upcoming promos, just message you.\n- Output ONLY the plain WhatsApp message text.'),
+      text: expr('You are texting on WhatsApp in a warm, casual-professional Lagos business tone — NOT a bot. Write ONE short, natural follow-up message (18–40 words max, ZERO URLs, ZERO <think> tags, NO hashtags, NO quotation marks around the message, max 1 subtle emoji or none).\n\nBrand: {{ $json.displayBrand || "their business" }}\nOwner Name: {{ $json.ownerName || "Unknown" }}\nNiche: {{ $json.niche }}\nOriginal Outreach Type: {{ $json.outreachType }}\nFollow-Up Stage: Bump #{{ $json.bumpNumber }} of 2\n\nSTRICT BANS:\n- NEVER start with "Balogun here", "I\'m Balogun", "Hello, Balogun here", "Studio MRTEE-XS", or "P.S."\n- NEVER use bot commands like "reply RATES".\n- Sound like a real designer casually checking in on an existing WhatsApp chat.\n\nRules:\n- IF Original Outreach Type is FREE_FLYER_SENT:\n  * Bump #1: Jump straight in naturally (greet by owner name if known, or simple "Hey"/"Good day"). Ask if they got a chance to check out the free flyer you sent for their brand and whether they\'d like any tweaks, and casually mention you can knock out more December promo flyers at ₦3,000 each if they need them.\n  * Bump #2 (final nudge): Keep it light with zero pressure — let them know the flyer is theirs to post anytime, and whenever they want fresh flyers for upcoming promos, just message you.\n- IF Original Outreach Type is PERMISSION_OFFER (you ONLY asked permission to make a free flyer — you have NOT sent any image yet!):\n  * NEVER say "did you see the flyer I sent" because no flyer was sent yet!\n  * Bump #1: Jump straight in casually — circle back on your message from a couple days ago and say you\'re still happy to put together a quick free December promo flyer for their brand if they\'d like one; ask what product or offer they\'d want on it.\n  * Bump #2 (final nudge): Zero pressure — let them know anytime they want a clean promo flyer for their brand, just shoot you a message.\n- Output ONLY the plain WhatsApp message text.'),
     },
     subnodes: {
       model: [nvidiaFollowupModel, groqFallback],
@@ -247,9 +256,15 @@ msg = msg.replace(/^["']|["']$/g, '').trim();
 
 if (!msg || msg.length < 15) {
   const greet = lead.ownerName ? ('Hey ' + lead.ownerName) : 'Hey';
-  msg = lead.bumpNumber === 1
-    ? (greet + ', just checking in to see if you saw the free flyer I sent over for your brand — happy to tweak anything on it or whip up more for your December promos at ₦3,000 each.')
-    : (greet + ', no pressure at all — feel free to use that flyer anytime. Whenever you need fresh designs for your promos, just shoot me a message.');
+  if (lead.outreachType === 'PERMISSION_OFFER') {
+    msg = lead.bumpNumber === 1
+      ? (greet + ', just circling back on my earlier message — still happy to whip up a quick free December promo flyer for your brand if you\\'d like one. Just let me know what product or offer you\\'d want on it.')
+      : (greet + ', no pressure at all! Anytime you want a clean promo flyer for your brand, just shoot me a message.');
+  } else {
+    msg = lead.bumpNumber === 1
+      ? (greet + ', just checking in to see if you saw the free flyer I sent over for your brand — happy to tweak anything on it or whip up more for your December promos at ₦3,000 each.')
+      : (greet + ', no pressure at all — feel free to use that flyer anytime. Whenever you need fresh designs for your promos, just shoot me a message.');
+  }
 }
 
 const nextStatus = lead.bumpNumber === 1 ? 'Follow-Up 1' : 'Cold — No Reply';
