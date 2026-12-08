@@ -316,8 +316,14 @@ const evaluateHistory = node({
     parameters: {
       jsCode: `const lead = $('Check Kill Switch, Quota & Claim 1 Bespoke Lead').first().json;
 const chk = $('WAHA Check Number Exists').first().json;
-const items = $input.all().map(i => i.json).filter(m => m && (m.id || m.body || m.from));
-const alreadyMessaged = items.length > 0 && !items[0].error && !items[0].statusCode;
+const sysTypes = new Set(['e2e_notification', 'notification_template', 'gp2', 'protocol', 'ciphertext', 'call_log', 'revoked', 'biz_content_placeholder']);
+const items = $input.all().map(i => i.json).filter(m => {
+  if (!m || m.error || m.statusCode) return false;
+  const t = String((m._data && m._data.type) || m.type || '').toLowerCase();
+  if (sysTypes.has(t)) return false;
+  return String(m.body || '').trim().length > 0 || m.hasMedia === true;
+});
+const alreadyMessaged = items.length > 0;
 const hasInbound = alreadyMessaged && items.some(m => m.fromMe === false);
 
 const chkId = String(chk.chatId || '');
