@@ -116,17 +116,29 @@ if (!chosenSession) {
 }
 
 const queue = $('Read Outreach Queue').all().map(i => i.json);
-const readyLead = queue.find(r =>
-  String(r['Outreach Status'] || '').trim() === 'Ready' &&
-  String(r['Drive File ID'] || '').trim() !== '' &&
-  String(r['Phone (E164)'] || '').trim() !== ''
-);
+const uncontactedStatuses = new Set(['Ready', 'Needs Design', 'Needs Phone', 'Flagged', '']);
+const contactedPhones = new Set();
+for (const r of queue) {
+  const st = String(r['Outreach Status'] || '').trim();
+  const p = String(r['Phone (E164)'] || '').replace(/\\D+/g, '');
+  if (p && !uncontactedStatuses.has(st)) contactedPhones.add(p);
+}
+
+const readyLead = queue.find(r => {
+  const p = String(r['Phone (E164)'] || '').replace(/\\D+/g, '');
+  return String(r['Outreach Status'] || '').trim() === 'Ready' &&
+    String(r['Drive File ID'] || '').trim() !== '' &&
+    p !== '' &&
+    !contactedPhones.has(p);
+});
 
 const permissionLead = !readyLead
-  ? queue.find(r =>
-      String(r['Outreach Status'] || '').trim() === 'Needs Design' &&
-      String(r['Phone (E164)'] || '').trim() !== ''
-    )
+  ? queue.find(r => {
+      const p = String(r['Phone (E164)'] || '').replace(/\\D+/g, '');
+      return String(r['Outreach Status'] || '').trim() === 'Needs Design' &&
+        p !== '' &&
+        !contactedPhones.has(p);
+    })
   : null;
 
 const chosen = readyLead || permissionLead;
