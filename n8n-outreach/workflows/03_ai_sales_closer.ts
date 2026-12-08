@@ -238,7 +238,7 @@ if (msg.fromMe) {
 }
 
 // Ignore automated WhatsApp Business welcome / away messages so our bot never argues with another auto-responder
-const autoGreetingRegex = /^(welcome to\b|thank you for (contacting|checking in|messaging|reaching out|getting in touch)|thanks for (contacting|checking in|messaging|reaching out)|we are currently (away|closed|unavailable|offline)|this is an automated|please let us know how we can help|how (may|can) (we|i) (help|assist|be of service))/i;
+const autoGreetingRegex = /^(welcome to\\b|thank you for (contacting|checking in|messaging|reaching out|getting in touch)|thanks for (contacting|checking in|messaging|reaching out)|we are currently (away|closed|unavailable|offline)|this is an automated|please let us know how we can help|how (may|can) (we|i) (help|assist|be of service))/i;
 if (!msg.fromMe && !msg.hasMedia && autoGreetingRegex.test(msg.body.trim()) && msg.body.length <= 320) {
   return [{ json: { action: 'IGNORE', reason: 'WhatsApp Business auto-greeting ignored' } }];
 }
