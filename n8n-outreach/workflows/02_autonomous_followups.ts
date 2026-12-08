@@ -101,6 +101,23 @@ const nowMs = Date.now();
 const maxFollowups = parseInt(cfg.daily_followup_target || '25', 10);
 const queue = $('Read Outreach Queue').all().map(i => i.json);
 
+// Cross-row phone protection: never follow up any phone that replied, opted out, objected, or was messaged within 36h on ANY row
+const blockedPhones = new Set();
+const stopStatuses = new Set(['Replied', 'Hot', 'Opted Out', 'Cold — Objection', 'Cold — No Reply', 'Won', 'Paid']);
+for (const r of queue) {
+  const p = String(r['Phone (E164)'] || '').replace(/\\D+/g, '');
+  if (!p) continue;
+  const st = String(r['Outreach Status'] || '').trim();
+  if (stopStatuses.has(st) || String(r['Last Inbound At'] || '').trim() !== '') {
+    blockedPhones.add(p);
+    continue;
+  }
+  const lastOutMs = Date.parse(String(r['Last Outbound At'] || '').trim());
+  if (!Number.isNaN(lastOutMs) && (nowMs - lastOutMs) < 36 * 3600 * 1000) {
+    blockedPhones.add(p);
+  }
+}
+
 let due = null;
 for (const r of queue) {
   const st = String(r['Outreach Status'] || '').trim();
@@ -110,7 +127,7 @@ for (const r of queue) {
   if (count >= 2) continue;
 
   const phone = String(r['Phone (E164)'] || '').replace(/\\D+/g, '');
-  if (!phone) continue;
+  if (!phone || blockedPhones.has(phone)) continue;
 
   const takeoverStr = String(r['Human Takeover Until'] || '').trim();
   if (takeoverStr) {
@@ -118,11 +135,11 @@ for (const r of queue) {
     if (!Number.isNaN(tMs) && tMs > nowMs) continue;
   }
 
+  // STRICT: Next Follow-Up At MUST be a valid parseable timestamp in the past (never fire on blank cells!)
   const nextStr = String(r['Next Follow-Up At'] || '').trim();
-  if (nextStr) {
-    const nMs = Date.parse(nextStr);
-    if (!Number.isNaN(nMs) && nMs > nowMs) continue;
-  }
+  if (!nextStr) continue;
+  const nMs = Date.parse(nextStr);
+  if (Number.isNaN(nMs) || nMs > nowMs) continue;
 
   const sessName = String(r['Assigned Session'] || cfg.waha_session || 'design').trim();
   const sess = sessionByName[sessName];

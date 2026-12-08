@@ -381,13 +381,15 @@ const markAlreadySent = node({
         value: {
           'Lead #': expr('{{ $json.leadNum }}'),
           'WA Chat ID': expr('{{ $json.waChatId }}'),
-          'Outreach Status': expr('{{ $json.detectedStatus }}'),
+          'Outreach Status': 'Already Contacted (Skipped)',
+          'Next Follow-Up At': '',
           'Notes': 'Auto-skipped cold send: prior WhatsApp chat already detected by WAHA history guard',
         },
         schema: [
           { id: 'Lead #', displayName: 'Lead #', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: true },
           { id: 'WA Chat ID', displayName: 'WA Chat ID', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
           { id: 'Outreach Status', displayName: 'Outreach Status', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
+          { id: 'Next Follow-Up At', displayName: 'Next Follow-Up At', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
           { id: 'Notes', displayName: 'Notes', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: false },
         ],
       },
