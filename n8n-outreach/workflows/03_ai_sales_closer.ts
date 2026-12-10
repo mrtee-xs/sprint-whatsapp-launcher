@@ -62,7 +62,10 @@ if (isMetaBusinessAi) {
   return [{ json: { ignore: true, reason: 'Meta Business AI auto-agent ignored (' + (bizBotType || sourceType || 'bot') + ')' } }];
 }
 
-const rawText = String(p.body || p.caption || '').trim();
+const vcardFallback = (Array.isArray(p.vCards) && p.vCards.length)
+  ? p.vCards.join('\\n')
+  : (Array.isArray(d0.vCards) && d0.vCards.length ? d0.vCards.join('\\n') : '');
+const rawText = String(p.body || p.caption || vcardFallback || '').trim();
 const hasMedia = p.hasMedia === true;
 if (!rawText && !hasMedia) {
   return [{ json: { ignore: true, reason: 'Empty payload' } }];
@@ -773,6 +776,41 @@ const frustrationRegex = /\\b(mumu|fool|foolish|stupid|idiot|crazy|mad|nonsense|
 const clearOptOutRegex = /\\b(we |i )?(don'?t|do not|no longer) (need|want) (any )?(flyer|flyers|poster|posters|design|designs|graphic|graphics|this|your service)\\b|(?:^|\\n)\\s*(no\\s+thank(s|\\s+you)|not\\s+interested|no\\s+need|no\\s+please|stop|unsubscribe|remove me|don'?t message|do not message|please stop)\\b/i;
 const asksPricingOrSamples = /rate|price|pricing|how much|charge|sample|portfolio/i.test(trimmedRaw);
 
+// PRIORITY 5 regex (declared early so Priority 2.4 phone-referral check can safely exclude bank/payment asks)
+const asksBankDetailsRegex = /\\b(send|drop|give|what is|share|your)\\b.*\\b(account|acct|bank|opay|payment detail|transfer detail)\\b|\\baccount (number|details?)\\b|\\bopay\\b.*\\b(number|account|details?)\\b/i;
+
+// PRIORITY 2.4: WhatsApp Contact Card (vCard) & Direct Phone Referral Parser
+const normalizePhoneDigits = (rawPhone) => {
+  let d = String(rawPhone || '').replace(/\\D+/g, '');
+  if (!d) return '';
+  if (/^0[789][01]\\d{8}$/.test(d)) d = '234' + d.slice(1);
+  return d;
+};
+const vcardBlocks = trimmedRaw.match(/BEGIN:VCARD[\\s\\S]*?END:VCARD/gi) || [];
+const vcardContacts = [];
+for (const blk of vcardBlocks) {
+  const fnMatch = blk.match(/^FN[^:]*:(.+)$/im);
+  const waidMatch = blk.match(/waid=(\\d{7,15})/i);
+  const telMatch = blk.match(/^TEL[^:]*:(.+)$/im);
+  const vName = fnMatch ? fnMatch[1].replace(/\\r/g, '').trim() : '';
+  const vPhone = waidMatch ? waidMatch[1] : (telMatch ? normalizePhoneDigits(telMatch[1]) : '');
+  vcardContacts.push({ name: vName, phone: vPhone });
+}
+const referredPhones = [];
+if (!vcardContacts.length && trimmedRaw.length <= 240 && !asksBankDetailsRegex.test(trimmedRaw)) {
+  const hasRefVerb = /\\b(reach out to|contact|message|whatsapp|dm|text|talk to|speak (?:to|with)|chat (?:with)?|send (?:it )?to)\\b/i.test(trimmedRaw);
+  const hasRefTarget = /\\b(social media|manager|smm|marketing|brand manager|admin|team|boss|partner|owner|md|ceo|founder|her|him|them|this number|the number|on this)\\b/i.test(trimmedRaw);
+  if (hasRefVerb && hasRefTarget) {
+    const rawPhones = trimmedRaw.match(/(?:\\+?234[\\s-]?|0)[789][01]\\d[\\s-]?\\d{3}[\\s-]?\\d{4}/g) || [];
+    for (const rp of rawPhones) {
+      const np = normalizePhoneDigits(rp);
+      if (np && np !== '2349049907020' && np !== '9049907020' && !referredPhones.includes(np)) {
+        referredPhones.push(np);
+      }
+    }
+  }
+}
+
 // PRIORITY 2.5: Explicit Email or Instagram channel redirect (NEVER argue "I only work via WhatsApp"!)
 const emailMatch = trimmedRaw.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}/i);
 const igHandleMatch = trimmedRaw.match(/@([a-z0-9._]{2,30})\\b/i);
@@ -785,9 +823,6 @@ const alreadyAskedChannel = /(instagram|ig) handle|best email|email address/i.te
 const shortAffirmativeRegex = /^(ok|okay|k|kk|yes|yeah|yep|yup|sure|alright|aight|pls|please|send|send it|drop it|go ahead|fine|cool|bet|of course|definitely|do|let'?s see|oya|abeg)\\b/i;
 const isShortAffirmative = trimmedRaw.length > 0 && trimmedRaw.length <= 45 &&
   (shortAffirmativeRegex.test(trimmedRaw) || (nonEmptyLines.length <= 2 && shortAffirmativeRegex.test(lastLine)));
-
-// PRIORITY 5: Explicit bank / payment account request
-const asksBankDetailsRegex = /\\b(send|drop|give|what is|share|your)\\b.*\\b(account|acct|bank|opay|payment detail|transfer detail)\\b|\\baccount (number|details?)\\b|\\bopay\\b.*\\b(number|account|details?)\\b/i;
 
 if (frustrationRegex.test(trimmedRaw)) {
   routeMode = 'SILENT_ESCALATE';
@@ -816,6 +851,41 @@ if (frustrationRegex.test(trimmedRaw)) {
     autoTakeoverUntil: '',
     notifyBalogun: false,
     alertSummary: '',
+  };
+} else if (vcardContacts.length > 0) {
+  routeMode = 'DETERMINISTIC_REPLY';
+  const firstContact = vcardContacts[0];
+  const firstName = firstContact.name ? firstContact.name.split(/\\s+/)[0].replace(/[^a-zA-Z0-9\\x27-]/g, '') : '';
+  const contactSummary = vcardContacts
+    .map(c => c.name ? (c.name + ' (' + (c.phone || 'no number') + ')') : (c.phone || 'Contact'))
+    .join(', ');
+  deterministicDecision = {
+    shouldSendReply: true,
+    intent: 'VCARD_REFERRAL',
+    replyText: firstName
+      ? ("Got it, thank you! I've noted " + firstName + "'s contact and will reach out directly.")
+      : "Got it, thank you! I've noted the contact and will reach out directly.",
+    sendRateCard: false,
+    sampleCategory: 'none',
+    newStatus: 'Replied',
+    heat: 'Warm',
+    autoTakeoverUntil: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+    notifyBalogun: true,
+    alertSummary: 'Contact card referral: ' + contactSummary + ' — reach out directly! AI paused 24h on this thread.',
+  };
+} else if (referredPhones.length > 0 && burstImageCount === 0) {
+  routeMode = 'DETERMINISTIC_REPLY';
+  deterministicDecision = {
+    shouldSendReply: true,
+    intent: 'VCARD_REFERRAL',
+    replyText: "Got it, thank you! I've noted the contact and will reach out directly.",
+    sendRateCard: false,
+    sampleCategory: 'none',
+    newStatus: 'Replied',
+    heat: 'Warm',
+    autoTakeoverUntil: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+    notifyBalogun: true,
+    alertSummary: 'Phone referral: ' + referredPhones.join(', ') + ' — reach out directly! AI paused 24h on this thread.',
   };
 } else if (emailMatch && burstImageCount === 0) {
   routeMode = 'DETERMINISTIC_REPLY';
