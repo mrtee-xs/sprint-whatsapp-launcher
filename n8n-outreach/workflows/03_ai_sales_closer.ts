@@ -46,6 +46,22 @@ if (!chatId || chatId.endsWith('@g.us') || chatId.endsWith('@newsletter') || cha
   return [{ json: { ignore: true, reason: 'Group/channel/status ignored' } }];
 }
 
+// META BUSINESS AI ("AI" badge) PROTOCOL SHIELD:
+// WhatsApp Business AI sets _data.bizBotType (e.g. "biz_1p") and/or _data.sourceType === "maiba" (Meta AI Business Assistant).
+const d0 = (p._data && typeof p._data === 'object') ? p._data : {};
+const bizBotType = String(d0.bizBotType || '').trim();
+const sourceType = String(d0.sourceType || '').toLowerCase().trim();
+const isMetaBusinessAi = !fromMe && (
+  Boolean(bizBotType) ||
+  sourceType === 'maiba' ||
+  Boolean(d0.botResponseId) ||
+  Boolean(d0.invokedBotWid) ||
+  Boolean(d0.botPluginType)
+);
+if (isMetaBusinessAi) {
+  return [{ json: { ignore: true, reason: 'Meta Business AI auto-agent ignored (' + (bizBotType || sourceType || 'bot') + ')' } }];
+}
+
 const rawText = String(p.body || p.caption || '').trim();
 const hasMedia = p.hasMedia === true;
 if (!rawText && !hasMedia) {
@@ -275,15 +291,20 @@ if (msg.fromMe) {
   }];
 }
 
-// Ignore automated WhatsApp Business welcome / away messages so our bot never argues with another auto-responder
+// Ignore automated WhatsApp Business welcome / away / order-routing messages so our bot never argues with another auto-responder
 const rawCheckText = String(msg.rawText || msg.body || '').trim();
-const autoGreetingRegex = /^(?:(?:hi|hello|hey)[!,.\\s]+)?(welcome to\\b|thank you for (contacting|checking in|messaging|reaching out|getting in touch|your message)|thanks for (contacting|checking in|messaging|reaching out)|we are currently (away|closed|unavailable|offline)|this is an automated|please let us know how we can help|how (may|can) (we|i) (help|assist|be of service))/i;
-if (!msg.fromMe && !msg.hasMedia && !msg.hasQuote && autoGreetingRegex.test(rawCheckText) && rawCheckText.length <= 360) {
-  return [{ json: { action: 'IGNORE', reason: 'WhatsApp Business auto-greeting ignored' } }];
+const hasDesignOrHumanSignal = /\\b(flyer|flyers|poster|posters|design|designs|graphic|rate card|how much|charge|sample|portfolio|instagram|\\big\\b|email|e-mail|no thank|not interested|don'?t need|stop)\\b|@/i.test(rawCheckText);
+const strippedSalutation = rawCheckText
+  .replace(/^(?:(?:hi|hello|hey|good\\s+(?:morning|afternoon|evening|day)|greetings)\\b[^a-z0-9\\n]*[\\s\\n]*(?:and\\s+)?)+/i, '')
+  .trim();
+const autoStartRegex = /^(welcome to\\b|thank(s|\\s+you) for (contacting|checking in|messaging|reaching out|getting in touch|your (message|continued patronage|patronage))|you(?:'|’)?ve reached us outside|we are currently (away|closed|unavailable|offline)|our team is (currently )?(away|offline|unavailable)|this is an automated|please let us know how we can help|how (may|can) (we|i) (help|assist|be of service))/i;
+const autoBodyRegex = /(\\bwelcome to\\s+[a-z0-9]|thank(s|\\s+you) for (contacting|checking in|messaging|reaching out|your continued patronage)|outside our business hours|our team is away|we will respond to your message first thing|all orders are (now )?placed via (our )?website|kindly place your order via (our )?website|for product info,\\s*type|for bookings,\\s*type|where are you located[\\s\\S]{0,40}(?:will|would) you like to see our menu|(?:will|would) you like to see our menu\\??)/i;
+if (!msg.fromMe && !msg.hasMedia && !msg.hasQuote && !hasDesignOrHumanSignal && rawCheckText.length <= 1000 && (autoStartRegex.test(strippedSalutation) || autoBodyRegex.test(rawCheckText))) {
+  return [{ json: { action: 'IGNORE', reason: 'WhatsApp Business auto-responder ignored' } }];
 }
 
 // PERSONAL CHAT SHIELD for inbound messages on main number
-const designRegex = /\\b(flyer|flyers|poster|posters|design|designs|designer|graphic|graphics|rate|rates|price|pricing|promo|portfolio|menu|banner|balogun|mrtee|3k|3,000|8k|8,000|10k|18k|35k)\\b/i;
+const designRegex = /\\b(flyer|flyers|poster|posters|design|designs|designer|graphic|graphics|rate|rates|price|pricing|promo|portfolio|menu design|banner|balogun|mrtee|3k|3,000|8k|8,000|10k|18k|35k)\\b/i;
 if (!lead && !designRegex.test(msg.body)) {
   return [{ json: { action: 'IGNORE', reason: 'Personal Chat Shield: unknown sender without design keywords' } }];
 }
@@ -697,7 +718,7 @@ const inboundImagesTotal = histRows.filter(m =>
 
 const isPaidFlow =
   outboundRows.some(m => m.ai_intent === 'RATE_CARD' || m.ai_intent === 'HOT_READY_TO_PAY') ||
-  /\\b(charge|price|cost|single flyer|one flyer|1 flyer|starter pack|growth pack|campaign pack|menu|price list|3k|3,000|8k|8,000|10k|10,000|18k|18,000|35k|35,000|account|acct|bank|transfer|pay|payment|book|patronize)\\b/i.test(allInboundText);
+  /\\b(charge|price|cost|single flyer|one flyer|1 flyer|starter pack|growth pack|campaign pack|menu design|design (?:a |my |our )?menu|price ?list design|design (?:a |my |our )?price ?list|3k|3,000|8k|8,000|10k|10,000|18k|18,000|35k|35,000|account|acct|bank|transfer|pay|payment|book|patronize)\\b/i.test(allInboundText);
 
 const isPermissionThread = !isPaidFlow && (
   outboundRows.some(m => m.ai_intent === 'COLD_PERMISSION_OFFER') || (ctx.isKnownLead && !ctx.hasDriveFile)
@@ -713,19 +734,21 @@ const lastOutboundOfferedRateCard = /(want me to|like me to|should i|would you l
 const lastOutboundOfferedSamples = !/free (sample )?flyer/i.test(lastOutboundBody) &&
   /(want to see|like to see|send|drop|share).*(recent (ones|designs|work)|past (work|designs)|samples|portfolio)/i.test(lastOutboundBody);
 
-// Detect explicit chosen pack from prospect messages
+// Detect explicit chosen pack ONLY when in a real paid conversation
 let selectedPack = null;
-const packSearch = rawBurstText + ' ' + inboundRows.slice(-4).map(m => String(m.body || '')).join(' ');
-if (/\\b(campaign pack|14 flyers|10\\s*\\+\\s*4|35k|35,000)\\b/i.test(packSearch)) {
-  selectedPack = { name: 'Campaign Pack (14 flyers)', price: '₦35,000 (50% deposit = ₦17,500 upfront)' };
-} else if (/\\b(growth pack|7 flyers|5\\s*\\+\\s*2|18k|18,000)\\b/i.test(packSearch)) {
-  selectedPack = { name: 'Growth Pack (7 flyers)', price: '₦18,000 (50% deposit = ₦9,000 upfront)' };
-} else if (/\\b(starter pack|4 flyers|3\\s*\\+\\s*1|10k|10,000)\\b/i.test(packSearch)) {
-  selectedPack = { name: 'Starter Pack (4 flyers)', price: '₦10,000 upfront' };
-} else if (/\\b(menu|price list|8k|8,000)\\b/i.test(packSearch)) {
-  selectedPack = { name: 'Menu / Price List Design', price: '₦8,000 upfront' };
-} else if (/\\b(single flyer|just a (single )?flyer|one flyer|1 flyer|3k|3,000)\\b/i.test(packSearch)) {
-  selectedPack = { name: 'Single Flyer', price: '₦3,000 upfront' };
+if (isPaidFlow) {
+  const packSearch = rawBurstText + ' ' + inboundRows.slice(-4).map(m => String(m.body || '')).join(' ');
+  if (/\\b(campaign pack|14 flyers|10\\s*\\+\\s*4|35k|35,000)\\b/i.test(packSearch)) {
+    selectedPack = { name: 'Campaign Pack (14 flyers)', price: '₦35,000 (50% deposit = ₦17,500 upfront)' };
+  } else if (/\\b(growth pack|7 flyers|5\\s*\\+\\s*2|18k|18,000)\\b/i.test(packSearch)) {
+    selectedPack = { name: 'Growth Pack (7 flyers)', price: '₦18,000 (50% deposit = ₦9,000 upfront)' };
+  } else if (/\\b(starter pack|4 flyers|3\\s*\\+\\s*1|10k|10,000)\\b/i.test(packSearch)) {
+    selectedPack = { name: 'Starter Pack (4 flyers)', price: '₦10,000 upfront' };
+  } else if (/\\b(menu design|design (?:a |my |our )?menu|price ?list design|design (?:a |my |our )?price ?list|8k|8,000)\\b/i.test(packSearch)) {
+    selectedPack = { name: 'Menu / Price List Design', price: '₦8,000 upfront' };
+  } else if (/\\b(single flyer|just a (single )?flyer|one flyer|1 flyer|3k|3,000)\\b/i.test(packSearch)) {
+    selectedPack = { name: 'Single Flyer', price: '₦3,000 upfront' };
+  }
 }
 
 const bankDetails = String((ctx.cfg && ctx.cfg.bank_transfer_details) || '').trim();
@@ -749,6 +772,14 @@ const frustrationRegex = /\\b(mumu|fool|foolish|stupid|idiot|crazy|mad|nonsense|
 // PRIORITY 2: Clear opt-out / polite decline -> DETERMINISTIC polite close (NO pitch, NO rate card)
 const clearOptOutRegex = /\\b(we |i )?(don'?t|do not|no longer) (need|want) (any )?(flyer|flyers|poster|posters|design|designs|graphic|graphics|this|your service)\\b|(?:^|\\n)\\s*(no\\s+thank(s|\\s+you)|not\\s+interested|no\\s+need|no\\s+please|stop|unsubscribe|remove me|don'?t message|do not message|please stop)\\b/i;
 const asksPricingOrSamples = /rate|price|pricing|how much|charge|sample|portfolio/i.test(trimmedRaw);
+
+// PRIORITY 2.5: Explicit Email or Instagram channel redirect (NEVER argue "I only work via WhatsApp"!)
+const emailMatch = trimmedRaw.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}/i);
+const igHandleMatch = trimmedRaw.match(/@([a-z0-9._]{2,30})\\b/i);
+const redirectsToEmail = Boolean(emailMatch) || /\\b(reach out|send|contact|forward|proposal|message)\\b.{0,35}\\b(email|e-mail|mail)\\b|\\bemail is the right channel\\b|\\bvia email\\b/i.test(trimmedRaw);
+const redirectsToIg = /\\b(reach out|message|dm|contact|send|chat|text)\\b.{0,30}\\b(ig|instagram)\\b|\\b(through|via|on)\\s+(our\\s+)?(ig|instagram)\\b/i.test(trimmedRaw);
+const lastOutboundAskedChannel = /(instagram|ig) handle|best email|email address/i.test(lastOutboundBody);
+const alreadyAskedChannel = /(instagram|ig) handle|best email|email address/i.test(priorOutboundText);
 
 // PRIORITY 3: Short affirmative right after rate card / samples offer
 const shortAffirmativeRegex = /^(ok|okay|k|kk|yes|yeah|yep|yup|sure|alright|aight|pls|please|send|send it|drop it|go ahead|fine|cool|bet|of course|definitely|do|let'?s see|oya|abeg)\\b/i;
@@ -786,6 +817,67 @@ if (frustrationRegex.test(trimmedRaw)) {
     notifyBalogun: false,
     alertSummary: '',
   };
+} else if (emailMatch && burstImageCount === 0) {
+  routeMode = 'DETERMINISTIC_REPLY';
+  deterministicDecision = {
+    shouldSendReply: true,
+    intent: 'CHANNEL_REDIRECT',
+    replyText: "Got it, thank you! I'll send it across to " + emailMatch[0] + " — appreciate you pointing me in the right direction.",
+    sendRateCard: false,
+    sampleCategory: 'none',
+    newStatus: 'Replied',
+    heat: 'Warm',
+    autoTakeoverUntil: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+    notifyBalogun: true,
+    alertSummary: 'Email redirect: ' + emailMatch[0] + ' — email proposal/samples directly. AI paused 24h.',
+  };
+} else if (((lastOutboundAskedChannel && trimmedRaw.length > 0 && trimmedRaw.length <= 100 && !asksPricingOrSamples) || (redirectsToIg && igHandleMatch)) && burstImageCount === 0) {
+  routeMode = 'DETERMINISTIC_REPLY';
+  deterministicDecision = {
+    shouldSendReply: true,
+    intent: 'CHANNEL_REDIRECT',
+    replyText: "Got it, thank you! I'll reach out on Instagram — appreciate it.",
+    sendRateCard: false,
+    sampleCategory: 'none',
+    newStatus: 'Replied',
+    heat: 'Warm',
+    autoTakeoverUntil: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+    notifyBalogun: true,
+    alertSummary: 'Instagram redirect: ' + trimmedRaw.slice(0, 120) + ' — DM them on IG. AI paused 24h.',
+  };
+} else if ((redirectsToIg || redirectsToEmail) && burstImageCount === 0) {
+  routeMode = 'DETERMINISTIC_REPLY';
+  if (alreadyAskedChannel) {
+    deterministicDecision = {
+      shouldSendReply: true,
+      intent: 'CHANNEL_REDIRECT',
+      replyText: redirectsToEmail
+        ? "Got it — I'll send it via email. Appreciate the direction!"
+        : "Got it — I'll reach out on Instagram. Appreciate it!",
+      sendRateCard: false,
+      sampleCategory: 'none',
+      newStatus: 'Replied',
+      heat: 'Warm',
+      autoTakeoverUntil: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+      notifyBalogun: true,
+      alertSummary: (redirectsToEmail ? 'Email' : 'Instagram') + ' redirect: "' + trimmedRaw.slice(0, 120) + '" — AI paused 24h.',
+    };
+  } else {
+    deterministicDecision = {
+      shouldSendReply: true,
+      intent: 'CHANNEL_REDIRECT_ASK',
+      replyText: redirectsToIg
+        ? "Sure thing! What's the best Instagram handle so I reach out straight there?"
+        : "Sure thing! What's the best email address so I send it straight across?",
+      sendRateCard: false,
+      sampleCategory: 'none',
+      newStatus: 'Replied',
+      heat: 'Warm',
+      autoTakeoverUntil: '',
+      notifyBalogun: false,
+      alertSummary: '',
+    };
+  }
 } else if (lastOutboundOfferedRateCard && isShortAffirmative && !alreadySentRateCard && burstImageCount === 0) {
   routeMode = 'DETERMINISTIC_REPLY';
   deterministicDecision = {
@@ -1030,12 +1122,14 @@ HARD TRUTH & ANTI-HALLUCINATION LAWS (NEVER VIOLATE):
 5. In STAGE=PAID_ORDER_ACTIVE or PAID_AWAITING_RECEIPT, NEVER call it a "free sample flyer".
 6. ABSTAIN WHEN UNSURE (ESCALATE_HUMAN): If the prospect asks for services NOT on the rate card (logo, branding, video, website, printing, bulk custom discount), asks something confusing/off-topic, or you are NOT 100% certain of the right grounded answer -> DO NOT GUESS! Return intent="ESCALATE_HUMAN", reply_text="", notify_balogun=true so a human replies manually.
 7. Set sample_category="food"|"beauty"|"sme" ONLY when intent="SAMPLES"; otherwise ALWAYS set sample_category="none".
+8. NEVER argue "I only work via WhatsApp" — if a prospect asks to be contacted by email or Instagram, politely accept and stop pitching on WhatsApp.
 
 ROUTING GUIDE:
 - Asking prices/rates -> intent="RATE_CARD", send_rate_card_image=true. Give 1 crisp line (₦3,000 single or 4 flyers for ₦10,000) and ask which fits best.
 - Chose a paid pack / wants to book -> intent="HOT_READY_TO_PAY", new_status="Hot", heat="Hot", notify_balogun=true. Confirm exact pack & price, share bank details (if BANK_ALREADY_SENT is false), and ask for the transfer receipt (+ product photo/headline only if BRIEF_ALREADY_ASKED is false).
 - Asking for more designs / samples / portfolio -> intent="SAMPLES", sample_category="food" (or "beauty"/"sme"), NEVER send any URL, reply: "Sending over a few recent ones now — let me know which style fits your brand best."
-- First-time YES to free flyer offer (STAGE=COLD_PERMISSION_SENT, BRIEF_ALREADY_ASKED=false) -> intent="FREE_FLYER_YES", new_status="Hot", heat="Hot", notify_balogun=true. Ask casually for their main product/December offer (or a quick product photo).
+- Bare greeting ONLY ("Good morning", "Good afternoon", "Hi", "Hello" with NO yes/ok/sure/interested) -> DO NOT set FREE_FLYER_YES or Hot! Greet back warmly in 1 crisp line and casually check if they would like that free December sample flyer. Set intent="GENERAL_CHAT", new_status="Replied", heat="Warm", notify_balogun=false.
+- First-time explicit YES to free flyer offer (STAGE=COLD_PERMISSION_SENT, BRIEF_ALREADY_ASKED=false AND they explicitly agree like "Yes", "Ok", "Sure", "Let's see", "Go ahead") -> intent="FREE_FLYER_YES", new_status="Hot", heat="Hot", notify_balogun=true. Ask casually for their main product/December offer (or a quick product photo).
 - Compliment / "thank you" / "I'll revert later" -> intent="THANK_YOU_GIFT", new_status="Replied", heat="Warm". Acknowledge warmly; offer the rate card ONLY if RATE_CARD_ALREADY_SENT and LAST_MSG_OFFERED_RATE_CARD are both false.
 - Gatekeeper ("will inform management") -> intent="GENERAL_CHAT", new_status="Replied", heat="Warm". Acknowledge politely; offer rate card only if not already offered/sent.
 - Wants edit/tweak on a delivered flyer -> intent="FREE_TWEAK", new_status="Hot", heat="Hot", notify_balogun=true. Ask exact change needed.
