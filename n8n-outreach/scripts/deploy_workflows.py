@@ -52,6 +52,11 @@ WORKFLOW_SPECS = [
         "Design Outreach — 4. Daily Reset, WAHA Watchdog & 7pm Digest",
         "00:05 WAT quota reset, 30m WAHA session health monitor, and 19:00 WAT KPI digest + low-design-buffer alert.",
     ),
+    (
+        "05_boss_command_router.ts",
+        "Design Outreach — 5. Boss Private WhatsApp Command Router",
+        "Private Boss WhatsApp command & reporting sub-workflow strictly whitelisted to authorized owner numbers with 1-line confirmation previews.",
+    ),
 ]
 
 

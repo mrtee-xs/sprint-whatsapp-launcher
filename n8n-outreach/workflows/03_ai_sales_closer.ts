@@ -2,6 +2,7 @@ import { workflow, node, trigger, ifElse, languageModel, expr } from '@n8n/workf
 
 const SHEET_ID = '10O7jmPjgbZur0f98YQibM2brnZxB0ncgjz0KvHRigMs';
 const MESSAGES_TABLE_ID = 'NT1HKMWhMlNUwJK5';
+const BOSS_ROUTER_WORKFLOW_ID = '9NgKwtEnTblzeYGp';
 
 const wahaTrigger = trigger({
   type: 'n8n-nodes-base.webhook',
@@ -257,6 +258,34 @@ for (const r of cfgRows) {
   if (k) cfg[k] = String(r['Value'] ?? '').trim();
 }
 
+// AUTHORIZED PRIVATE BOSS WHATSAPP COMMAND ROUTER (strictly whitelisted E164, inbound only!)
+const bossListRaw = String(cfg.boss_whatsapp_numbers || '2349049907020');
+const bossNumbers = new Set(
+  bossListRaw.split(',').map(s => {
+    let d = String(s || '').replace(/\\D+/g, '');
+    if (/^0[789][01]\\d{8}$/.test(d)) d = '234' + d.slice(1);
+    return d;
+  }).filter(Boolean)
+);
+const normBossCheck = /^0[789][01]\\d{8}$/.test(phoneE164) ? ('234' + phoneE164.slice(1)) : phoneE164;
+if (!msg.fromMe && normBossCheck && bossNumbers.has(normBossCheck)) {
+  return [{
+    json: {
+      action: 'BOSS_COMMAND',
+      session: msg.session,
+      bossChatId: normBossCheck + '@c.us',
+      bossRawChatId: msg.chatId,
+      bossPhone: normBossCheck,
+      msgId: msg.msgId,
+      rawText: msg.rawText,
+      body: msg.body,
+      quotedBody: msg.quotedBody,
+      hasQuote: msg.hasQuote,
+      hasMedia: msg.hasMedia,
+    },
+  }];
+}
+
 const queue = $('Read Outreach Queue').all().map(i => i.json);
 const lead = queue.find(r => {
   const rPhone = String(r['Phone (E164)'] || '').replace(/\\D+/g, '');
@@ -361,6 +390,42 @@ return [{
   },
 }];`,
     },
+  },
+});
+
+const isBossCommand = ifElse({
+  version: 2.2,
+  config: {
+    name: 'Boss Private Command?',
+    parameters: {
+      conditions: {
+        options: { caseSensitive: true, typeValidation: 'loose' },
+        conditions: [
+          {
+            id: 'boss-cmd',
+            leftValue: expr('{{ $json.action }}'),
+            rightValue: 'BOSS_COMMAND',
+            operator: { type: 'string', operation: 'equals' },
+          },
+        ],
+        combinator: 'and',
+      },
+    },
+  },
+});
+
+const runBossRouter = node({
+  type: 'n8n-nodes-base.executeWorkflow',
+  version: 1.4,
+  config: {
+    name: 'Run Boss Command Router (WF5)',
+    parameters: {
+      source: 'database',
+      workflowId: { __rl: true, mode: 'id', value: BOSS_ROUTER_WORKFLOW_ID },
+      mode: 'once',
+      options: { waitForSubWorkflow: false },
+    },
+    onError: 'continueRegularOutput',
   },
 });
 
@@ -1868,24 +1933,28 @@ export default workflow('design-outreach-03-ai-closer', 'Design Outreach — 3. 
         .to(readQueue)
         .to(routeAndShield)
         .to(
-          isHumanTakeover
-            .onTrue(saveHumanTakeoverSheet.to(logHumanTakeoverMessage))
+          isBossCommand
+            .onTrue(runBossRouter)
             .onFalse(
-              shouldAiReply
-                .onTrue(
-                  logInboundMessage
-                    .to(debounceBurstWait)
-                    .to(fetchChatHistory)
-                    .to(preparePromptContext)
-                    .to(
-                      isBurstWinnerGate.onTrue(
-                        needsLlmGate
-                          .onTrue(aiCloserChain.to(decisionPipeline))
-                          .onFalse(decisionPipeline)
-                      )
+              isHumanTakeover
+                .onTrue(saveHumanTakeoverSheet.to(logHumanTakeoverMessage))
+                .onFalse(
+                  shouldAiReply
+                    .onTrue(
+                      logInboundMessage
+                        .to(debounceBurstWait)
+                        .to(fetchChatHistory)
+                        .to(preparePromptContext)
+                        .to(
+                          isBurstWinnerGate.onTrue(
+                            needsLlmGate
+                              .onTrue(aiCloserChain.to(decisionPipeline))
+                              .onFalse(decisionPipeline)
+                          )
+                        )
                     )
+                    .onFalse(isLogOnlyGate.onTrue(logPassiveInbound))
                 )
-                .onFalse(isLogOnlyGate.onTrue(logPassiveInbound))
             )
         )
     )
